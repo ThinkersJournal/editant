@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use editant_core::Vault;
 use rmcp::handler::server::router::tool::ToolRouter;
-use rmcp::model::{ServerCapabilities, ServerInfo};
+use rmcp::model::{ServerCapabilities, ServerConfig};
 use rmcp::{ServerHandler, tool_handler};
 use tokio::sync::RwLock;
 
@@ -328,9 +328,9 @@ impl EditantServer {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for EditantServer {
-    fn get_info(&self) -> ServerInfo {
-        // ServerInfo/Implementation are #[non_exhaustive]: mutate defaults.
-        let mut info = ServerInfo::default();
+    fn get_info(&self) -> ServerConfig {
+        // ServerConfig/Implementation are #[non_exhaustive]: mutate defaults.
+        let mut info = ServerConfig::default();
         info.server_info.name = "editant".into();
         info.server_info.version = env!("CARGO_PKG_VERSION").into();
         info.capabilities = ServerCapabilities::builder().enable_tools().build();

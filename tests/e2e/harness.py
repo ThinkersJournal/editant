@@ -76,7 +76,13 @@ class MCPClient:
         self._stdin.flush()
 
     def _recv(self) -> dict:
-        line = self._stdout.readline()
+        # A server that never replies must fail the run, not hang it.
+        watchdog = threading.Timer(self._timeout, self.proc.kill)
+        watchdog.start()
+        try:
+            line = self._stdout.readline()
+        finally:
+            watchdog.cancel()
         if not line:
             raise MCPError(
                 "server closed stdout; stderr:\n" + "\n".join(self.stderr_lines)

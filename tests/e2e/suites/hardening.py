@@ -123,11 +123,14 @@ def run(binary: str, t: Runner, scratch: str) -> None:
     t.check("extra field ignored (lenient)", sc(c.call("read_notes", {"paths": [P("legit.md")], "bogus": 1})).get("notes") is not None)
     r = c.call("read_notes", {"paths": [P("ghost.md")]})
     t.check("business 'missing' is not isError", r["result"].get("isError") in (False, None) and sc(r)["notes"][0]["exists"] is False)
-    # Deep-nested JSON is rejected as a parse error and the server stays alive.
+    # Deep-nested JSON exceeds the parser's recursion limit. rmcp ignores input it
+    # cannot parse (rust-sdk#938): no reply, nothing written, server stays alive.
     nested = json.loads("[" * 400 + "]" * 400)
-    resp = c.request("tools/call", {"name": "create_notes", "arguments": {"notes": [{"path": P("d.md"), "content": "x\n", "frontmatter": {"d": nested}}]}})
-    alive = sc(c.request("tools/list", {})) is not None or c.tools() is not None
-    t.check("deep nesting rejected, server alive", ("error" in resp or is_err(resp)) and alive)
+    c._id += 1  # sent without waiting: no reply is expected
+    c._send({"jsonrpc": "2.0", "id": c._id, "method": "tools/call", "params": {"name": "create_notes", "arguments": {"notes": [{"path": P("d.md"), "content": "x\n", "frontmatter": {"d": nested}}]}}})
+    alive = bool(c.tools())
+    written = sc(c.call("read_notes", {"paths": [P("d.md")]}))["notes"][0]["exists"]
+    t.check("deep nesting ignored, nothing written, server alive", alive and not written)
     c.close()
 
     # -- crash recovery ----------------------------------------------------

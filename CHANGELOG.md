@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Behaviour change (from rmcp 3): a stdio message that cannot be parsed, including JSON nested past the parser's recursion limit, is now ignored; it used to get a "Parse error" reply.
+- Dependencies to latest stable: rmcp 3.12, serde-saphyr 2.2 (no longer an exact pin), getrandom 0.4, sha2 0.11, base64 0.23, lockfile refreshed.
+- CI: cargo-deny (`deny.toml`), actions pinned to commit SHAs (checkout v7.0.1).
+- release.yml: the release tag name is passed to the script as data, not interpolated into it.
+
 ## 0.1.0 - 2026-12-04
 
 - Import of zekaizer/md-mcp at `8fa953a` (Luke Lee's work; see THIRD-PARTY.md), renamed to `editant-core` / `editant-server`. Breaking against 0.0.x (first product code). Nothing is published.

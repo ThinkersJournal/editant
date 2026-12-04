@@ -31,7 +31,7 @@ jobs:
             ext: ".exe"
             optional: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Build the exact source the release tag points at, not the branch
           # tip the event happened to fire from.
@@ -46,7 +46,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # Passed as data: a tag name may contain shell syntax.
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          asset="editant-server-${{ github.event.release.tag_name }}-${{ matrix.target }}${{ matrix.ext }}"
+          asset="editant-server-${TAG}-${{ matrix.target }}${{ matrix.ext }}"
           cp "target/release/${{ matrix.bin }}" "$asset"
-          gh release upload "${{ github.event.release.tag_name }}" "$asset" --clobber
+          gh release upload "$TAG" "$asset" --clobber
