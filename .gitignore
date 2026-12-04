@@ -1,1 +1,14 @@
-/target
+# Rust build artifacts
+/target/
+
+# Local, environment-specific, or machine-specific state (never committed).
+# Benchmark results are written here during verification.
+/.local/
+
+# Editor / OS noise
+**/*.rs.bk
+.DS_Store
+
+# Python bytecode from the e2e test harness
+__pycache__/
+*.pyc
