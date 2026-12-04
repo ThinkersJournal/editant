@@ -1,0 +1,31 @@
+# editant systemd unit (ADR-0020). Install:
+#   sudo cp deploy/editant.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now editant
+# Adjust User/Group and the two ReadWritePaths to match MD_VAULT/MD_STATE_DIR.
+
+[Unit]
+Description=editant Markdown vault MCP server
+Documentation=https://github.com/ThinkersJournal/editant
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=editant
+Group=editant
+EnvironmentFile=/etc/editant/env
+ExecStart=/usr/local/bin/editant-server --http
+Restart=on-failure
+RestartSec=2
+
+# Hardening: the server needs exactly the vault (incl. its .git) and the
+# state dir writable; everything else read-only.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/editant/vault
+ReadWritePaths=/home/editant/.local/state/editant
+
+[Install]
+WantedBy=multi-user.target

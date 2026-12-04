@@ -20,14 +20,14 @@ jobs:
       - name: SPDX line in every source file
         run: |
           set -eu
-          # Enumerate from the index, not the disk. Docs-only today, so zero source files is the expected count; the
+          # Enumerate from the index, not the disk. Files imported from md-mcp are MIT only; the
           # count is printed so a future empty enumeration (a broken pattern) is visible rather than a silent pass.
           files=$(git ls-files '*.rs')
           n=0
           bad=0
           for f in $files; do
             n=$((n+1))
-            head -n 5 "$f" | grep -q 'SPDX-License-Identifier: MIT OR Apache-2.0' || { echo "no SPDX line: $f"; bad=1; }
+            head -n 5 "$f" | grep -qE 'SPDX-License-Identifier: (MIT OR Apache-2.0|MIT)$' || { echo "no SPDX line: $f"; bad=1; }
           done
           echo "checked $n .rs file(s)"
           exit $bad
@@ -39,4 +39,14 @@ jobs:
       contents: read
     uses: ciresnave/coderipper/.github/workflows/portfolio.yml@467fd259d6d062cba4c5683d310f1a6f2b66e763 # CodeRipper 0.48.1 (pm-ants 2026-11-25)
 
-# TODO(first crate dependency): add `deny.toml` and a cargo-deny job as in epistemologicant, plus fmt/clippy/test.
+  test:
+    name: fmt-clippy-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release -p editant-server && python3 tests/e2e/run.py --no-build
+
+# TODO: add `deny.toml` and a cargo-deny job as in epistemologicant.
