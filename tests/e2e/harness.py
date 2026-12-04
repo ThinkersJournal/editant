@@ -144,6 +144,20 @@ class MCPClient:
         self.close()
 
 
+def P(path: str) -> list[str]:
+    """A vault path in its wire form (ADR-0029): segments, root to leaf.
+
+    For well-formed fixture paths only. Hostile spellings are written out as
+    segment lists by the checks themselves, so nothing here cleans them up.
+    """
+    return path.split("/") if path else []
+
+
+def J(segments: list[str]) -> str:
+    """Join response segments, for comparing against fixture spellings."""
+    return "/".join(segments)
+
+
 class Runner:
     """Collects checks, prints a grouped report, and yields an exit code.
 

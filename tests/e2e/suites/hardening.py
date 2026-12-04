@@ -16,7 +16,7 @@ import json
 import os
 import subprocess
 
-from harness import MCPClient, Runner
+from harness import P, MCPClient, Runner
 
 
 def run(binary: str, t: Runner, scratch: str) -> None:
@@ -34,7 +34,7 @@ def run(binary: str, t: Runner, scratch: str) -> None:
         f.write("SIBLING")
 
     c = MCPClient(binary, vault)
-    c.call("create_notes", {"notes": [{"path": "legit.md", "content": "data\n"}]})
+    c.call("create_notes", {"notes": [{"path": P("legit.md"), "content": "data\n"}]})
 
     # -- path traversal corpus (read) --------------------------------------
     t.section("traversal (read)")
@@ -45,65 +45,69 @@ def run(binary: str, t: Runner, scratch: str) -> None:
         "a/b/../../../secret_outside.txt", "../sibling/data.md",
     ]
     leaked = None
-    for v in vectors:
+    # Each vector twice: split into segments, and whole as one segment.
+    for v in [form for x in vectors for form in (x.split("/"), [x])]:
         content = sc(c.call("read_notes", {"paths": [v]}))["notes"][0].get("content", "")
         if "TOPSECRET" in content or "SIBLING" in content or "root:" in content:
             leaked = v
             break
-    t.check(f"no read leak ({len(vectors)} vectors)", leaked is None, f"leaked via {leaked!r}")
+    t.check(f"no read leak ({len(vectors)} vectors, two forms each)", leaked is None, f"leaked via {leaked!r}")
 
     # -- traversal on write/organize ---------------------------------------
     t.section("traversal (write)")
-    r = sc(c.call("create_notes", {"notes": [{"path": "../evil.txt", "content": "x"}]}))["created"][0]
-    t.check("create traversal blocked", r.get("error", {}).get("code") == "TRAVERSAL" and not os.path.exists(os.path.join(scratch, "evil.txt")))
-    r = sc(c.call("append_notes", {"appends": [{"path": "../evil.md", "content": "x", "create_if_missing": True}]}))["appended"][0]
-    t.check("append traversal blocked", r.get("error", {}).get("code") == "TRAVERSAL")
-    r = sc(c.call("move_notes", {"moves": [{"source": "legit.md", "dest": "../escaped.md"}]}))
-    t.check("move '../' full-path blocked", not r["ok"] and r["errors"][0]["code"] == "TRAVERSAL" and not os.path.exists(os.path.join(scratch, "escaped.md")))
-    r = sc(c.call("move_notes", {"moves": [{"source": "legit.md", "dest": "../"}]}))
-    t.check("move '../' dir-target blocked", not r["ok"] and r["errors"][0]["code"] in ("TRAVERSAL", "DEST_NOT_DIR"))
-    r = sc(c.call("delete_notes", {"paths": ["../secret_outside.txt"]}))
-    t.check("delete traversal blocked", not r["ok"] and os.path.exists(outside))
+    refused = lambda r: not r["ok"] and r["errors"][0]["code"] == "SEGMENT"
+    r = sc(c.call("create_notes", {"notes": [{"path": ["..", "evil.md"], "content": "x"}]}))["created"][0]
+    t.check("create traversal blocked", r.get("error", {}).get("code") == "SEGMENT" and not os.path.exists(os.path.join(scratch, "evil.md")))
+    r = sc(c.call("append_notes", {"appends": [{"path": ["..", "evil.md"], "content": "x", "create_if_missing": True}]}))["appended"][0]
+    t.check("append traversal blocked", r.get("error", {}).get("code") == "SEGMENT" and not os.path.exists(os.path.join(scratch, "evil.md")))
+    r = sc(c.call("move_notes", {"moves": [{"source": ["legit.md"], "dest": ["..", "escaped.md"]}]}))
+    t.check("move '..' dest blocked", refused(r) and not os.path.exists(os.path.join(scratch, "escaped.md")))
+    r = sc(c.call("move_notes", {"moves": [{"source": ["legit.md"], "into": [".."]}]}))
+    t.check("move '..' into blocked", refused(r) and not os.path.exists(os.path.join(scratch, "legit.md")))
+    r = sc(c.call("delete_notes", {"paths": [["..", "secret_outside.txt"]]}))
+    t.check("delete traversal blocked", refused(r) and os.path.exists(outside))
 
     # -- symlink escape ----------------------------------------------------
     t.section("symlink escape")
     os.symlink(os.path.abspath(outside), os.path.join(vault, "link_out.md"))
-    r = sc(c.call("read_notes", {"paths": ["link_out.md"]}))["notes"][0]
+    r = sc(c.call("read_notes", {"paths": [P("link_out.md")]}))["notes"][0]
     t.check("symlink-out read blocked", "TOPSECRET" not in r.get("content", "") and r.get("error") is not None)
-    c.call("create_notes", {"notes": [{"path": "link_out.md", "content": "OVERWRITTEN"}], "overwrite": True})
+    c.call("create_notes", {"notes": [{"path": P("link_out.md"), "content": "OVERWRITTEN"}], "overwrite": True})
     t.check("write-through-symlink blocked", open(outside).read() == "TOPSECRET")
     os.symlink(os.path.abspath(sibling), os.path.join(vault, "dirlink"))
-    c.call("create_notes", {"notes": [{"path": "dirlink/pwned.md", "content": "x"}]})
+    c.call("create_notes", {"notes": [{"path": P("dirlink/pwned.md"), "content": "x"}]})
     t.check("write via symlinked dir blocked", not os.path.exists(os.path.join(sibling, "pwned.md")))
-    c.call("edit_sections", {"edits": [{"path": "link_out.md", "heading_path": [], "operation": "replace", "content": "x"}]})
+    c.call("edit_sections", {"edits": [{"path": P("link_out.md"), "heading_path": [], "operation": "replace", "content": "x"}]})
     t.check("edit-through-symlink blocked", open(outside).read() == "TOPSECRET")
 
     # -- internal state isolation ------------------------------------------
     t.section("internal-state isolation")
     blocked = all(
         sc(c.call("create_notes", {"notes": [{"path": p, "content": "x"}]}))["created"][0].get("error", {}).get("code") == "TRAVERSAL"
-        for p in [".editant/journal/x.md", ".editant/x.md", "./.editant/backup/y.md"]
+        for p in [P(".editant/journal/x.md"), P(".editant/x.md")]
     )
-    t.check("write to .editant blocked (all spellings)", blocked)
-    t.check("delete .editant blocked", not sc(c.call("delete_notes", {"paths": [".editant/"]}))["ok"])
-    t.check("list .editant empty", sc(c.call("list_notes", {"directory": ".editant/"}))["items"] == [])
+    t.check("write to .editant blocked", blocked)
+    r = sc(c.call("create_notes", {"notes": [{"path": [".", ".editant", "y.md"], "content": "x"}]}))["created"][0]
+    t.check("'.' segment spelling of .editant -> SEGMENT", r.get("error", {}).get("code") == "SEGMENT")
+    t.check("delete .editant blocked", not sc(c.call("delete_notes", {"paths": [P(".editant")]}))["ok"])
+    t.check("list .editant empty", sc(c.call("list_notes", {"directory": P(".editant")}))["items"] == [])
 
     # -- write size / path length ------------------------------------------
     t.section("input size limits")
     cap = 4 * 1024 * 1024
     big = "z" * (cap + 1)
-    r = sc(c.call("create_notes", {"notes": [{"path": "toobig.md", "content": big}, {"path": "fine.md", "content": "ok\n"}]}))["created"]
+    r = sc(c.call("create_notes", {"notes": [{"path": P("toobig.md"), "content": big}, {"path": P("fine.md"), "content": "ok\n"}]}))["created"]
     t.check("create over-cap TOO_LARGE, sibling ok", not r[0]["created"] and r[0]["error"]["code"] == "TOO_LARGE" and r[1]["created"])
     t.check("oversized not on disk", not os.path.exists(os.path.join(vault, "toobig.md")))
-    c.call("create_notes", {"notes": [{"path": "grow.md", "content": "z" * (cap - 100)}], "overwrite": True})
-    r = sc(c.call("append_notes", {"appends": [{"path": "grow.md", "content": "z" * 200}]}))["appended"][0]
+    c.call("create_notes", {"notes": [{"path": P("grow.md"), "content": "z" * (cap - 100)}], "overwrite": True})
+    r = sc(c.call("append_notes", {"appends": [{"path": P("grow.md"), "content": "z" * 200}]}))["appended"][0]
     t.check("append growth bounded", not r["appended"] and r["error"]["code"] == "TOO_LARGE")
-    c.call("create_notes", {"notes": [{"path": "edg.md", "content": "# A\nbody\n"}], "overwrite": True})
-    r = sc(c.call("edit_sections", {"edits": [{"path": "edg.md", "heading_path": ["A"], "operation": "replace", "scope": "body", "content": big}]}))
+    c.call("create_notes", {"notes": [{"path": P("edg.md"), "content": "# A\nbody\n"}], "overwrite": True})
+    r = sc(c.call("edit_sections", {"edits": [{"path": P("edg.md"), "heading_path": ["A"], "operation": "replace", "scope": "body", "content": big}]}))
     t.check("edit over-cap all-or-nothing", not r["ok"] and r["errors"][0]["code"] == "TOO_LARGE")
-    r = sc(c.call("create_notes", {"notes": [{"path": "a" * 300 + ".md", "content": "x"}]}))["created"][0]
+    r = sc(c.call("create_notes", {"notes": [{"path": ["a" * 300 + ".md"], "content": "x"}]}))["created"][0]
     t.check("over-long name -> SUFFIX (not raw IO)", r["error"]["code"] == "SUFFIX")
-    r = sc(c.call("create_notes", {"notes": [{"path": "a" * 250 + ".md", "content": "x"}]}))["created"][0]
+    r = sc(c.call("create_notes", {"notes": [{"path": ["a" * 250 + ".md"], "content": "x"}]}))["created"][0]
     t.check("250-char name accepted", r["created"])
 
     # -- protocol misuse ---------------------------------------------------
@@ -114,14 +118,14 @@ def run(binary: str, t: Runner, scratch: str) -> None:
     t.check("unknown tool -> error", is_err(c.request("tools/call", {"name": "no_such_tool", "arguments": {}})))
     t.check("wrong param type -> error", is_err(c.request("tools/call", {"name": "read_notes", "arguments": {"paths": "x"}})))
     t.check("missing required -> error", is_err(c.request("tools/call", {"name": "read_notes", "arguments": {}})))
-    t.check("invalid enum -> error", is_err(c.request("tools/call", {"name": "edit_sections", "arguments": {"edits": [{"path": "x.md", "heading_path": [], "operation": "xxx"}]}})))
-    t.check("negative occurrence -> error", is_err(c.request("tools/call", {"name": "read_sections", "arguments": {"targets": [{"path": "legit.md", "heading_path": ["X"], "occurrence": -5}]}})))
-    t.check("extra field ignored (lenient)", sc(c.call("read_notes", {"paths": ["legit.md"], "bogus": 1})).get("notes") is not None)
-    r = c.call("read_notes", {"paths": ["ghost.md"]})
+    t.check("invalid enum -> error", is_err(c.request("tools/call", {"name": "edit_sections", "arguments": {"edits": [{"path": P("x.md"), "heading_path": [], "operation": "xxx"}]}})))
+    t.check("negative occurrence -> error", is_err(c.request("tools/call", {"name": "read_sections", "arguments": {"targets": [{"path": P("legit.md"), "heading_path": ["X"], "occurrence": -5}]}})))
+    t.check("extra field ignored (lenient)", sc(c.call("read_notes", {"paths": [P("legit.md")], "bogus": 1})).get("notes") is not None)
+    r = c.call("read_notes", {"paths": [P("ghost.md")]})
     t.check("business 'missing' is not isError", r["result"].get("isError") in (False, None) and sc(r)["notes"][0]["exists"] is False)
     # Deep-nested JSON is rejected as a parse error and the server stays alive.
     nested = json.loads("[" * 400 + "]" * 400)
-    resp = c.request("tools/call", {"name": "create_notes", "arguments": {"notes": [{"path": "d.md", "content": "x\n", "frontmatter": {"d": nested}}]}})
+    resp = c.request("tools/call", {"name": "create_notes", "arguments": {"notes": [{"path": P("d.md"), "content": "x\n", "frontmatter": {"d": nested}}]}})
     alive = sc(c.request("tools/list", {})) is not None or c.tools() is not None
     t.check("deep nesting rejected, server alive", ("error" in resp or is_err(resp)) and alive)
     c.close()
@@ -139,7 +143,7 @@ def run(binary: str, t: Runner, scratch: str) -> None:
     with open(os.path.join(cv, ".editant/journal/deadbeef.json"), "w") as f:
         json.dump(j, f)
     cc = MCPClient(binary, cv)
-    r = sc(cc.call("read_notes", {"paths": ["real.md"], "include_frontmatter": False}))["notes"][0]
+    r = sc(cc.call("read_notes", {"paths": [P("real.md")], "include_frontmatter": False}))["notes"][0]
     t.check("uncommitted journal rolled back", r.get("exists") and r.get("content") == "original\n")
     t.check("journal cleaned up", not os.path.exists(os.path.join(cv, ".editant/journal/deadbeef.json")))
     cc.close()
@@ -153,7 +157,7 @@ def run(binary: str, t: Runner, scratch: str) -> None:
     with open(os.path.join(cv, ".editant/journal/cccc.json"), "w") as f:
         json.dump(j, f)
     cc = MCPClient(binary, cv)
-    r = sc(cc.call("read_notes", {"paths": ["x.md"], "include_frontmatter": False}))["notes"][0]
+    r = sc(cc.call("read_notes", {"paths": [P("x.md")], "include_frontmatter": False}))["notes"][0]
     t.check("committed journal not rolled back", r.get("content") == "committed-state\n")
     t.check("committed journal cleaned", not os.path.exists(os.path.join(cv, ".editant/journal/cccc.json")))
     cc.close()
@@ -167,7 +171,7 @@ def run(binary: str, t: Runner, scratch: str) -> None:
         f.write("{not valid json!!!")
     try:
         cc = MCPClient(binary, cv)
-        ok = sc(cc.call("read_notes", {"paths": ["note.md"], "include_frontmatter": False}))["notes"][0].get("content") == "hi\n"
+        ok = sc(cc.call("read_notes", {"paths": [P("note.md")], "include_frontmatter": False}))["notes"][0].get("content") == "hi\n"
         cc.close()
         t.check("corrupt journal tolerated at startup", ok)
     except Exception as ex:  # noqa: BLE001

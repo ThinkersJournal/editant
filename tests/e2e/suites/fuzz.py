@@ -165,6 +165,13 @@ class Gen:
         return self.rng.random() < p
 
     def path(self) -> Any:
+        """Mostly a segment list (ADR-0029); sometimes a bare string or a wrong type."""
+        raw = self._raw_path()
+        if not isinstance(raw, str) or self._maybe(0.1):
+            return raw
+        return [raw] if self._maybe(0.3) else raw.split("/")
+
+    def _raw_path(self) -> Any:
         r = self.rng.random()
         if r < 0.55:
             return self.rng.choice(HOSTILE_PATHS)
@@ -301,7 +308,8 @@ def _property_edit(g: Gen) -> dict:
 
 
 def _move_item(g: Gen) -> dict:
-    return _junk(g, {"source": g.path(), "dest": g.rng.choice([g.path(), g.string(), "", "/", "d/"])})
+    key = g.rng.choice(["dest", "into"])
+    return _junk(g, {"source": g.path(), key: g.rng.choice([g.path(), g.string(), [], [""], ["d"]])})
 
 
 def make_factories(g: Gen):

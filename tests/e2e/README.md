@@ -40,7 +40,7 @@ A suite is a function that takes a live client and a `Runner`:
 ```python
 def run(c, t, vault):
     t.section("my group")
-    r = c.structured("read_notes", {"paths": ["note.md"]})
+    r = c.structured("read_notes", {"paths": [["note.md"]]})  # segment arrays, ADR-0029
     t.check("reads the note", r["notes"][0]["exists"])
 ```
 
