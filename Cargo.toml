@@ -15,7 +15,7 @@ editant-core = { path = "crates/editant-core" }
 
 # MCP server. stdio (transport-io) + Streamable HTTP (transport-streamable-http-server,
 # served via axum). See ADR-0002 (original transport choice) and ADR-0013 (HTTP).
-rmcp = { version = "1.8", default-features = false, features = ["server", "macros", "schemars", "transport-io", "transport-streamable-http-server"] }
+rmcp = { version = "2.1", default-features = false, features = ["server", "macros", "schemars", "transport-io", "transport-streamable-http-server"] }
 
 # HTTP transport harness for rmcp's StreamableHttpService (ADR-0013), plus the
 # co-hosted OAuth 2.1 server (ADR-0014). `form`/`query`/`json` are the OAuth
