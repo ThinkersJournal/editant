@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0 - 2026-12-04
+
+- Import of zekaizer/md-mcp at `8fa953a` (Luke Lee's work; see THIRD-PARTY.md), renamed to `editant-core` / `editant-server`. Breaking against 0.0.x (first product code). Nothing is published.
+
 ## 0.0.3 - 2026-11-26
 
 - CI only: portfolio workflow pinned to coderipper 467fd259 (0.48.1), editant#4. No code change; not breaking. Allocated by pm-assist.
