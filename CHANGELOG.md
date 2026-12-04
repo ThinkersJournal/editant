@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Behaviour change (from rmcp 3): a stdio message that cannot be parsed, including JSON nested past the parser's recursion limit, is now ignored; it used to get a "Parse error" reply.
+- rmcp 3 ignores unparsable stdio input. EditAnt keeps answering it with JSON-RPC "Parse error" (-32700, null id), so stdio behaviour is unchanged.
 - Dependencies to latest stable: rmcp 3.12, serde-saphyr 2.2 (no longer an exact pin), getrandom 0.4, sha2 0.11, base64 0.23, lockfile refreshed.
 - CI: cargo-deny (`deny.toml`), actions pinned to commit SHAs (checkout v7.0.1).
 - release.yml: the release tag name is passed to the script as data, not interpolated into it.

@@ -66,7 +66,7 @@ anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
 
 # Async runtime + logging (server only). `net` for the HTTP TCP listener (ADR-0013).
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "net"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "net", "io-std", "io-util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 

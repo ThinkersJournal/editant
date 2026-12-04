@@ -12,6 +12,7 @@ pub mod envelope;
 pub mod events;
 pub mod http;
 pub mod oauth;
+pub mod stdio;
 pub mod sync;
 pub mod tools_organize;
 pub mod tools_read;

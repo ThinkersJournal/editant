@@ -92,8 +92,12 @@ async fn main() -> Result<()> {
 
     match config.transport {
         Transport::Stdio => {
-            let service = server.serve(stdio()).await?;
+            let (stdin, stdout) = stdio();
+            let (reads, writes, replies) =
+                editant_server::stdio::answering_parse_errors(stdin, stdout);
+            let service = server.serve((reads, writes)).await?;
             service.waiting().await?;
+            replies.await??;
         }
         Transport::Http(http) => {
             editant_server::http::serve(server, &http).await?;
