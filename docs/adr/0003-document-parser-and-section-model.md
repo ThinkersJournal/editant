@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-md-mcp addresses notes by **section** — a heading plus everything beneath it —
+editant addresses notes by **section** — a heading plus everything beneath it —
 identified by a **heading path** with an **occurrence** disambiguator
 ([tool_spec §용어 정의](../tool_spec.md)). To read or edit a section, and to
 compute its `content_hash`, the server needs each heading's exact **byte span** in
@@ -21,13 +21,13 @@ the source, derived from a heading model that:
 strata locates headings by running them through `comrak` and trusting only its
 1-based line numbers, then recomputing byte offsets itself — precisely because
 `comrak`'s column unit is a byte-vs-char hazard. But `comrak` also recognizes
-Setext headings (which md-mcp must exclude) and is a heavy dependency used here
+Setext headings (which editant must exclude) and is a heavy dependency used here
 only to classify lines.
 
 ## Decision
 
 We will **hand-roll** the document parser as a single code-fence-aware line scan
-over LF-normalized source, in `md-core::document`. No markdown library.
+over LF-normalized source, in `editant-core::document`. No markdown library.
 
 - **One pass, byte-accurate.** The scanner walks lines (byte spans split on `\n`),
   tracking fenced-code state (` ``` `/`~~~`, open and close with ≤3-space indent),

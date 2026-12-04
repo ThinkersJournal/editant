@@ -56,7 +56,7 @@ We will preserve the existing batch options and reporting: `dry_run`, `overwrite
 `relinked` / `pruned` reports.
 
 We will re-affirm ADR-0009's delete-recovery model (`delete_notes` moves targets to
-`.md-mcp/trash/`) unchanged; it is independent of this decision. We will amend the
+`.editant/trash/`) unchanged; it is independent of this decision. We will amend the
 CONTEXT.md tool inventory to match.
 
 ## Consequences

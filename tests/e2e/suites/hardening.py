@@ -82,11 +82,11 @@ def run(binary: str, t: Runner, scratch: str) -> None:
     t.section("internal-state isolation")
     blocked = all(
         sc(c.call("create_notes", {"notes": [{"path": p, "content": "x"}]}))["created"][0].get("error", {}).get("code") == "TRAVERSAL"
-        for p in [".md-mcp/journal/x.md", ".md-mcp/x.md", "./.md-mcp/backup/y.md"]
+        for p in [".editant/journal/x.md", ".editant/x.md", "./.editant/backup/y.md"]
     )
-    t.check("write to .md-mcp blocked (all spellings)", blocked)
-    t.check("delete .md-mcp blocked", not sc(c.call("delete_notes", {"paths": [".md-mcp/"]}))["ok"])
-    t.check("list .md-mcp empty", sc(c.call("list_notes", {"directory": ".md-mcp/"}))["items"] == [])
+    t.check("write to .editant blocked (all spellings)", blocked)
+    t.check("delete .editant blocked", not sc(c.call("delete_notes", {"paths": [".editant/"]}))["ok"])
+    t.check("list .editant empty", sc(c.call("list_notes", {"directory": ".editant/"}))["items"] == [])
 
     # -- write size / path length ------------------------------------------
     t.section("input size limits")
@@ -130,40 +130,40 @@ def run(binary: str, t: Runner, scratch: str) -> None:
     t.section("crash recovery")
     # (a) uncommitted journal -> rolled back on reopen.
     cv = os.path.join(scratch, "crash_uncommitted")
-    os.makedirs(os.path.join(cv, ".md-mcp/journal"), exist_ok=True)
-    os.makedirs(os.path.join(cv, ".md-mcp/backup"), exist_ok=True)
-    with open(os.path.join(cv, ".md-mcp/backup/bk0"), "w") as f:
+    os.makedirs(os.path.join(cv, ".editant/journal"), exist_ok=True)
+    os.makedirs(os.path.join(cv, ".editant/backup"), exist_ok=True)
+    with open(os.path.join(cv, ".editant/backup/bk0"), "w") as f:
         f.write("original\n")  # source was moved aside mid-crash
     j = {"batch_id": "deadbeef", "committed": False,
-         "undo": [{"RestoreFromBackup": {"backup": ".md-mcp/backup/bk0", "path": "real.md"}}]}
-    with open(os.path.join(cv, ".md-mcp/journal/deadbeef.json"), "w") as f:
+         "undo": [{"RestoreFromBackup": {"backup": ".editant/backup/bk0", "path": "real.md"}}]}
+    with open(os.path.join(cv, ".editant/journal/deadbeef.json"), "w") as f:
         json.dump(j, f)
     cc = MCPClient(binary, cv)
     r = sc(cc.call("read_notes", {"paths": ["real.md"], "include_frontmatter": False}))["notes"][0]
     t.check("uncommitted journal rolled back", r.get("exists") and r.get("content") == "original\n")
-    t.check("journal cleaned up", not os.path.exists(os.path.join(cv, ".md-mcp/journal/deadbeef.json")))
+    t.check("journal cleaned up", not os.path.exists(os.path.join(cv, ".editant/journal/deadbeef.json")))
     cc.close()
 
     # (b) committed-but-uncleaned journal -> kept, just cleaned.
     cv = os.path.join(scratch, "crash_committed")
-    os.makedirs(os.path.join(cv, ".md-mcp/journal"), exist_ok=True)
+    os.makedirs(os.path.join(cv, ".editant/journal"), exist_ok=True)
     with open(os.path.join(cv, "x.md"), "w") as f:
         f.write("committed-state\n")
     j = {"batch_id": "cccc", "committed": True, "undo": [{"DeletePath": {"path": "x.md"}}]}
-    with open(os.path.join(cv, ".md-mcp/journal/cccc.json"), "w") as f:
+    with open(os.path.join(cv, ".editant/journal/cccc.json"), "w") as f:
         json.dump(j, f)
     cc = MCPClient(binary, cv)
     r = sc(cc.call("read_notes", {"paths": ["x.md"], "include_frontmatter": False}))["notes"][0]
     t.check("committed journal not rolled back", r.get("content") == "committed-state\n")
-    t.check("committed journal cleaned", not os.path.exists(os.path.join(cv, ".md-mcp/journal/cccc.json")))
+    t.check("committed journal cleaned", not os.path.exists(os.path.join(cv, ".editant/journal/cccc.json")))
     cc.close()
 
     # (c) corrupt journal tolerated at startup.
     cv = os.path.join(scratch, "crash_corrupt")
-    os.makedirs(os.path.join(cv, ".md-mcp/journal"), exist_ok=True)
+    os.makedirs(os.path.join(cv, ".editant/journal"), exist_ok=True)
     with open(os.path.join(cv, "note.md"), "w") as f:
         f.write("hi\n")
-    with open(os.path.join(cv, ".md-mcp/journal/garbage.json"), "w") as f:
+    with open(os.path.join(cv, ".editant/journal/garbage.json"), "w") as f:
         f.write("{not valid json!!!")
     try:
         cc = MCPClient(binary, cv)

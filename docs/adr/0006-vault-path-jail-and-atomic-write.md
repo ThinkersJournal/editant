@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-Every md-mcp tool addresses notes by **vault-relative path** supplied by an
+Every editant tool addresses notes by **vault-relative path** supplied by an
 agent, so those paths are untrusted input. Path traversal — escaping the vault
 root via `..`, an absolute path, or a symlink that points outside — is the #1
 security risk for this class of server ([tool_spec §4](../tool_spec.md)). Writes
@@ -63,11 +63,11 @@ content writes and the traversal jail.
 - Positive: traversal is impossible by construction (kernel-enforced), not merely
   checked — the strongest guarantee available, with no TOCTOU window; the
   not-yet-existing create target is handled natively; atomic writes prevent torn
-  files. The jail is a small, central choke point in `md-core::vault`.
+  files. The jail is a small, central choke point in `editant-core::vault`.
 - Negative: all vault I/O must go through the `Dir` capability rather than ambient
   `std::fs` paths — a deliberate, one-time architectural constraint. `cap-std`
   containment is strongest on Linux (`openat2`); other platforms use a careful
-  emulation (acceptable; md-mcp targets Linux).
+  emulation (acceptable; editant targets Linux).
 - Neutral: the lexical pre-check duplicates part of what `cap-std` enforces, kept
   for clean error reporting and the syntactic rules (`..`, root rejection).
 

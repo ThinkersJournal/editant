@@ -78,7 +78,7 @@ def run(c: MCPClient, t: Runner, vault: str) -> None:
         "move_notes", "delete_notes",
     ])
     t.check("all 12 tools advertised", names == expected, str(names))
-    t.check("serverInfo identifies md-mcp", c.server_info.get("serverInfo", {}).get("name") == "md-mcp",
+    t.check("serverInfo identifies editant", c.server_info.get("serverInfo", {}).get("name") == "editant",
             json.dumps(c.server_info.get("serverInfo")))
 
     # -- read_notes --------------------------------------------------------
@@ -163,7 +163,7 @@ def run(c: MCPClient, t: Runner, vault: str) -> None:
     r = sc(c.call("list_notes", {}))
     paths = [i["path"] for i in r["items"]]
     t.check("sorted", paths == sorted(paths))
-    t.check("excludes .hidden/.txt/.md-mcp", not any(".hidden" in p or p.endswith(".txt") or ".md-mcp" in p for p in paths))
+    t.check("excludes .hidden/.txt/.editant", not any(".hidden" in p or p.endswith(".txt") or ".editant" in p for p in paths))
     t.check("nfd file listed", any(unicodedata.normalize("NFC", p) == "한글노트.md" for p in paths))
     r = sc(c.call("list_notes", {"include_dirs": True, "recursive": False}))
     t.check("dirs end with /", any(i["path"] == "daily/" and "size_bytes" not in i for i in r["items"]))
@@ -447,15 +447,15 @@ def run(c: MCPClient, t: Runner, vault: str) -> None:
     t.check("delete overlap rejected", not r["ok"] and all(e["code"] == "OVERLAP" for e in r["errors"]))
     t.check("delete vault root rejected", not sc(c.call("delete_notes", {"paths": [""]}))["ok"])
     r = sc(c.call("delete_notes", {"paths": ["org/sub/"]}))
-    t.check("delete dir with slash", r["ok"] and r["deleted"][0]["trashed_to"].startswith(".md-mcp/trash/"))
+    t.check("delete dir with slash", r["ok"] and r["deleted"][0]["trashed_to"].startswith(".editant/trash/"))
     t.check("delete note to trash", sc(c.call("delete_notes", {"paths": ["org/a.md"]}))["ok"])
     c.call("create_notes", {"notes": [{"path": "org/a.md", "content": "v2\n"}]})
     r = sc(c.call("delete_notes", {"paths": ["org/a.md"]}))
     t.check("delete trash collision suffixed", r["ok"] and r["deleted"][0]["trashed_to"].endswith(".1"))
-    t.check("delete .md-mcp protected", not sc(c.call("delete_notes", {"paths": [".md-mcp/"]}))["ok"])
-    r = sc(c.call("create_notes", {"notes": [{"path": ".md-mcp/evil.md", "content": "x"}]}))["created"][0]
-    t.check("create .md-mcp protected", r["created"] is False and r["error"]["code"] == "TRAVERSAL")
-    t.check("list .md-mcp empty", sc(c.call("list_notes", {"directory": ".md-mcp/"}))["items"] == [])
+    t.check("delete .editant protected", not sc(c.call("delete_notes", {"paths": [".editant/"]}))["ok"])
+    r = sc(c.call("create_notes", {"notes": [{"path": ".editant/evil.md", "content": "x"}]}))["created"][0]
+    t.check("create .editant protected", r["created"] is False and r["error"]["code"] == "TRAVERSAL")
+    t.check("list .editant empty", sc(c.call("list_notes", {"directory": ".editant/"}))["items"] == [])
     r = sc(c.call("move_notes", {"moves": [{"source": "org/b.md", "dest": "org/b2.md"}]}))
     t.check("move rename-in-place (moved field)", r["ok"] and r["moved"][0]["to"] == "org/b2.md")
     t.check("move note dest no-ext SUFFIX", sc(c.call("move_notes", {"moves": [{"source": "org/b2.md", "dest": "org/b2"}]}))["errors"][0]["code"] == "SUFFIX")

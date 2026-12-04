@@ -11,7 +11,7 @@ authors = ["Luke Lee"]
 
 [workspace.dependencies]
 # Internal
-md-core = { path = "crates/md-core" }
+editant-core = { path = "crates/editant-core" }
 
 # MCP server. stdio (transport-io) + Streamable HTTP (transport-streamable-http-server,
 # served via axum). See ADR-0002 (original transport choice) and ADR-0013 (HTTP).

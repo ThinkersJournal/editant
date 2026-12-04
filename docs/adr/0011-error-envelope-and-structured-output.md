@@ -23,7 +23,7 @@ We will return structured JSON from every tool via rmcp's `Json<T>` wrapper
 rejections, which travel in the structured body.
 
 - **Shared error item.** One `ApiError { code, message, index? }` (code from
-  `md_core::Code::as_str`) is embedded wherever a tool reports a failure.
+  `editant_core::Code::as_str`) is embedded wherever a tool reports a failure.
 - **Non-destructive tools** (`read_*`, `create_notes`, `append_notes`) return
   per-item results, each carrying its own optional `error`/`exists`/`found`; one
   bad item never sinks the others.

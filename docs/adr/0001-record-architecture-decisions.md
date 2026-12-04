@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-md-mcp is a new MCP server that exposes a single vault of pure-Markdown notes
+editant is a new MCP server that exposes a single vault of pure-Markdown notes
 (`.md` + YAML frontmatter) to AI agents, per the tool specification in
 [`docs/tool_spec.md`](../tool_spec.md). Before any feature code lands, several
 foundational decisions must be made — implementation language and runtime, the

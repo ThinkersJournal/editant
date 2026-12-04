@@ -1,4 +1,4 @@
-# md-mcp developer tasks. `make check` is the pre-commit / pre-merge / pre-push
+# editant developer tasks. `make check` is the pre-commit / pre-merge / pre-push
 # gate: formatting, lints, unit + in-process protocol tests, then the stdio
 # end-to-end suite against a freshly built release binary.
 
@@ -19,7 +19,7 @@ e2e: build ## stdio black-box end-to-end suite (functional + hardening)
 	python3 tests/e2e/run.py --no-build
 
 build: ## Build the release server binary
-	cargo build --release -p md-server --quiet
+	cargo build --release -p editant-server --quiet
 
 clean: ## Remove build artifacts
 	cargo clean

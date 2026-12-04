@@ -10,7 +10,7 @@ serving as the OAuth authorization gate and the Claude Code (CLI) path.
 
 ## Context
 
-ADR-0013 made md-mcp reachable over HTTP and added an optional static bearer
+ADR-0013 made editant reachable over HTTP and added an optional static bearer
 (`MD_HTTP_TOKEN`). That is enough for Claude Code (CLI), which accepts a header bearer,
 but **not** for the target client here: the **claude.ai web/mobile connector speaks
 OAuth 2.1 or nothing** — it exposes no static-token field and sends no custom headers,
@@ -19,7 +19,7 @@ makes the MCP server an OAuth 2.1 **resource server** with an associated **autho
 server (AS)** that may be **co-hosted**.
 
 We investigated delegating the AS to an external IdP (the maintainer's initial
-preference — the deployment already fronts md-mcp with a Cloudflare Tunnel). The
+preference — the deployment already fronts editant with a Cloudflare Tunnel). The
 evidence rules that out for this client:
 
 1. **Cloudflare Access "Managed OAuth" / MCP portals break the claude.ai web/mobile
@@ -44,7 +44,7 @@ personal/staging server: the human must authorize **once** and have it survive r
 
 ## Decision
 
-We will **co-host a minimal OAuth 2.1 authorization server inside `md-server`** (no
+We will **co-host a minimal OAuth 2.1 authorization server inside `editant-server`** (no
 external IdP) — the server is both resource server and AS — and **persist issued tokens
 and registered clients to disk** so authorization survives restarts. We port stratum's
 proven pattern.
@@ -53,7 +53,7 @@ proven pattern.
 static token is the `/authorize` ownership gate. Without a token (the loopback-dev
 default of ADR-0013) there is no OAuth and behavior is unchanged.
 
-**Endpoints (unauthenticated — they *are* the auth flow), in a new `md_server::oauth`
+**Endpoints (unauthenticated — they *are* the auth flow), in a new `editant_server::oauth`
 module, mounted alongside the guarded `/mcp`:**
 
 - `GET /.well-known/oauth-protected-resource` (and `…/mcp`) (RFC 9728):
@@ -91,7 +91,7 @@ TLS terminates at the tunnel).
 **Tokens are opaque** (32 bytes of OS entropy, base64url), not JWTs, validated by lookup
 against in-memory/persisted state. **Persistence:** registered clients and issued
 access/refresh tokens are written atomically to `${MD_STATE_DIR}/oauth-state.json`
-(default `$XDG_STATE_HOME/md-mcp`, else `~/.local/state/md-mcp`; mode `0600`), pruned of
+(default `$XDG_STATE_HOME/editant`, else `~/.local/state/editant`; mode `0600`), pruned of
 expired entries on load; a load failure logs and starts empty. Short-lived auth codes
 stay in memory only.
 
@@ -121,7 +121,7 @@ minimal set — the OAuth endpoints genuinely need these). No JWT/OAuth crate.
 - **Cloudflare Workers OAuth Provider** — a real AS, but it requires running the AS as a
   Cloudflare Worker in front of the self-hosted binary: you still own AS logic (in JS),
   plus a Worker deploy and Worker↔origin token validation — more moving parts than
-  co-hosting in `md-server`.
+  co-hosting in `editant-server`.
 - **External managed IdP (WorkOS / Auth0 / Stytch / Descope)** — works for some setups,
   but adds a SaaS dependency and hits the external-AS fragility of #82; rejected for a
   single-user, no-dependency personal server.

@@ -6,7 +6,7 @@ Obsidian. This guide gives Obsidian a view of the vault that the kernel keeps
 read-only, while Obsidian still saves its own settings.
 
 The server keeps writing the vault through its real path: `git` fast-forwards
-there, and `.md-mcp/` lives there. Obsidian opens a second path that shows the
+there, and `.editant/` lives there. Obsidian opens a second path that shows the
 same files.
 
 Tested with Obsidian 1.15.1. The Windows steps were tested on Windows 11 with
@@ -90,7 +90,7 @@ The vault files must be readable by others (git's default modes are).
    volume = md
    oplocks = no
    level2 oplocks = no
-   veto files = /.git/.md-mcp/
+   veto files = /.git/.editant/
 ```
 
 ```sh
@@ -106,10 +106,10 @@ Why these settings:
 | `smb2 leases = no`, `oplocks = no`, `level2 oplocks = no` | Same cause, for file contents. |
 | `volume = md` | Samba reports the share name as the volume label. With a label longer than three characters, Obsidian's file watcher fails on Windows: the vault opens, and pulled changes never appear. |
 | `read only = no` | `.obsidian` must stay writable. The mount and the `obsview` account refuse writes to notes. |
-| `veto files` | Hides `.git` and `.md-mcp` from Obsidian. |
+| `veto files` | Hides `.git` and `.editant` from Obsidian. |
 
 WSL stops a distro about 15 seconds after its last session ends, even while
-`smbd` and `md-server` run, and the share goes away with it. Turn that off in
+`smbd` and `editant-server` run, and the share goes away with it. Turn that off in
 `%USERPROFILE%\.wslconfig`, then run `wsl --shutdown` once:
 
 ```ini

@@ -8,7 +8,7 @@ Accepted
 
 [ADR-0012](0012-testing-and-benchmarking.md) established the testing baseline:
 per-module unit tests and one in-process protocol test
-(`crates/md-server/tests/e2e.rs`) that drives the server through an rmcp client
+(`crates/editant-server/tests/e2e.rs`) that drives the server through an rmcp client
 over an in-memory duplex transport. That covers the tool logic and the rmcp
 request/response contract, but it never crosses a real process boundary: it does
 not exercise the stdio transport the shipped binary actually speaks — stdout
@@ -17,7 +17,7 @@ environment-driven configuration (`MD_VAULT`), fail-closed startup, or crash
 recovery on a real on-disk vault.
 
 While hardening the server we accumulated a comprehensive black-box test harness
-in Python that spawns `md-server --stdio` and speaks the wire protocol directly.
+in Python that spawns `editant-server --stdio` and speaks the wire protocol directly.
 It repeatedly caught behavior the in-process test could not — transport-level
 edge cases, path/symlink escapes over the real filesystem, transaction crash
 recovery from hand-crafted journals, and protocol misuse. This decision adopts
@@ -29,7 +29,7 @@ throwaway scratch tooling.
 We will keep a **stdio black-box end-to-end suite** under `tests/e2e/`, additive
 to — not a replacement for — the ADR-0012 in-process test.
 
-- **Transport**: it launches the real release `md-server --stdio` and exchanges
+- **Transport**: it launches the real release `editant-server --stdio` and exchanges
   JSON-RPC over stdin/stdout, so stdout purity, framing, and process lifecycle
   are under test.
 - **Two suites**: `functional` (per-tool behavior against a fixture vault:

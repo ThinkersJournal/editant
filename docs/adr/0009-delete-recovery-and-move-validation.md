@@ -18,7 +18,7 @@ overlapping targets" rule.
 
 ### Delete recovery
 
-`delete_notes` moves each target to a recoverable **trash** under `.md-mcp/trash/`
+`delete_notes` moves each target to a recoverable **trash** under `.editant/trash/`
 (via the transaction engine, [ADR-0007](0007-multi-file-transaction.md)), mirroring
 the original path with a numeric suffix on collision so an earlier trashed copy is
 never clobbered. The response reports each item's `trashed_to` location.

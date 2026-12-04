@@ -32,7 +32,7 @@ it:
   the request, so read-only cannot be a property of a token. It has to be a
   property of the instance.
 - A mirror kept current by pull needs the server to write the tree itself (git
-  checkout, `.md-mcp/lock`). The filesystem stays writable for the server, so the
+  checkout, `.editant/lock`). The filesystem stays writable for the server, so the
   kernel (systemd `ReadOnlyPaths=`) cannot be the enforcement; the code must.
 - `sync_vault` commits local changes and pushes. On a mirror that would publish
   whatever drifted locally; yet a mirror still needs a way for an agent to ask

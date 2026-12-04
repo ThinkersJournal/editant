@@ -1,6 +1,6 @@
-# md-mcp
+# editant
 
-> **md-mcp** is a provisional working name.
+> **editant** is a provisional working name.
 
 An MCP server that exposes a single vault of pure-Markdown notes (`.md` files with
 optional YAML frontmatter) to AI agents, with structure-aware tools — outline
@@ -13,7 +13,7 @@ restate behavior. For the full behavioral contract see the
 [tool specification](docs/tool_spec.md); for the rationale behind each design
 choice see the [architecture decisions](docs/adr/README.md).
 
-Scope note: md-mcp is **pure Markdown + YAML frontmatter only**. Standard-Markdown
+Scope note: editant is **pure Markdown + YAML frontmatter only**. Standard-Markdown
 links (`[text](path)`, `![alt](path)`, reference definitions) are part of that:
 they are maintained across moves when asked (`update_links`,
 [ADR-0022](docs/adr/0022-link-rewrite-on-move.md)). Non-CommonMark extensions —
@@ -22,7 +22,7 @@ wikilinks, block ids, a backlink graph, tags-as-graph — stay out of scope.
 ## Vault & notes
 
 **vault**:
-The single root directory md-mcp serves — the whole managed note tree. Every path
+The single root directory editant serves — the whole managed note tree. Every path
 an agent gives or receives is vault-relative and spelled as an array of segments,
 root to leaf (`["dir", "note.md"]`; `[]` is the root) — a segment can never hold
 a separator ([ADR-0029](docs/adr/0029-path-segments.md)).
@@ -59,7 +59,7 @@ _Avoid_: header, title.
 **section**:
 A heading plus everything beneath it down to the next same-or-higher heading —
 its lead body and all nested subsections. The unit a structured read or edit
-addresses. (Markdown has no native "section"; md-mcp defines it.)
+addresses. (Markdown has no native "section"; editant defines it.)
 _Avoid_: block, chunk.
 
 **lead body**:
@@ -163,7 +163,7 @@ _Avoid_: bin, recycle, graveyard.
 
 **internal state**:
 The server's own files — transaction journal, backups, trash — kept outside the
-note namespace (a hidden `.md-mcp/` directory) so `list_notes`/`search_notes`
+note namespace (a hidden `.editant/` directory) so `list_notes`/`search_notes`
 never surface them.
 
 ## Concurrency
@@ -175,7 +175,7 @@ detection is a separate layer, handled by `content hash`. See
 [ADR on concurrency](docs/adr/0008-concurrency-and-isolation.md).
 
 **vault lock**:
-The cross-process OS lock (`.md-mcp/lock`) held around every transaction commit
+The cross-process OS lock (`.editant/lock`) held around every transaction commit
 and git operation, so a cooperating external tool never interleaves with a
 mid-batch tree. See [ADR on git sync](docs/adr/0016-git-sync-integration.md).
 _Avoid_: flock (as a noun), mutex.
@@ -198,7 +198,7 @@ The opt-in per-batch git commit: one write batch, one path-scoped commit, made
 while the write guard is held. See [ADR on git automation](docs/adr/0018-git-automation.md).
 
 **event journal**:
-The opt-in append-only stream (`.md-mcp/events.jsonl`) of vault mutations: one
+The opt-in append-only stream (`.editant/events.jsonl`) of vault mutations: one
 record per destructive batch and per succeeded non-destructive item, `seq`-ordered,
 at-least-once, best-effort complete. See [ADR on the event journal](docs/adr/0017-event-journal-and-hook.md).
 _Avoid_: log (unqualified), audit trail.

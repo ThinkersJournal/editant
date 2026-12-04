@@ -36,7 +36,7 @@ Three layers, with the app responsible only for the first:
    `pushed`) instead of message interpolation, and every completed sync that
    moved anything logs one `sync applied` line.
 2. **Access log:** an axum middleware on `/mcp` (outermost, so 401s are
-   captured) emits one `INFO md_server::access` line per request: HTTP method,
+   captured) emits one `INFO editant_server::access` line per request: HTTP method,
    JSON-RPC method, tool name (for `tools/call`), status, `duration_ms`.
    Bodies ≤ 256 KiB are buffered to sniff `method`/`params.name` — the server
    fully buffers request bodies downstream anyway; larger bodies stream

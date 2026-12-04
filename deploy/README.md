@@ -1,23 +1,23 @@
-# Deploying md-mcp (ADR-0020)
+# Deploying editant (ADR-0020)
 
 One Linux host, one vault, exposed through a Cloudflare Tunnel. Day-to-day
-management goes through **[`mdctl`](mdctl)** (steps 1–3 below are
-`sudo deploy/mdctl install` + `mdctl edit`):
+management goes through **[`editantctl`](editantctl)** (steps 1–3 below are
+`sudo deploy/editantctl install` + `editantctl edit`):
 
 ```
-mdctl install     first-time setup: binary + unit + env skeleton
-mdctl update      rebuild, install (keeping a .prev), restart, health-check
-mdctl rollback    swap the .prev binary back, restart, health-check
-mdctl start|stop|restart
-mdctl status      unit state + health probe + sync backlog + recent warns
-mdctl logs [...]  follow the journal
-mdctl edit        edit the env file, then offer a restart
-mdctl token       print a fresh bearer token
+editantctl install     first-time setup: binary + unit + env skeleton
+editantctl update      rebuild, install (keeping a .prev), restart, health-check
+editantctl rollback    swap the .prev binary back, restart, health-check
+editantctl start|stop|restart
+editantctl status      unit state + health probe + sync backlog + recent warns
+editantctl logs [...]  follow the journal
+editantctl edit        edit the env file, then offer a restart
+editantctl token       print a fresh bearer token
 ```
 
 Components:
 
-- `md-server` — systemd system service, loopback HTTP (`127.0.0.1:7654`)
+- `editant-server` — systemd system service, loopback HTTP (`127.0.0.1:7654`)
 - `cloudflared` — its own systemd service, terminates TLS and forwards
   `https://<hostname>` → `http://127.0.0.1:7654`
 
@@ -25,16 +25,16 @@ Components:
 
 ```sh
 cargo build --release
-sudo install -m 0755 target/release/md-server /usr/local/bin/md-server
+sudo install -m 0755 target/release/editant-server /usr/local/bin/editant-server
 ```
 
 ## 2. Environment file
 
 ```sh
-sudo mkdir -p /etc/md-mcp
-sudo cp deploy/md-mcp.env.example /etc/md-mcp/env
-sudo chown <user>: /etc/md-mcp/env && sudo chmod 0600 /etc/md-mcp/env
-$EDITOR /etc/md-mcp/env   # fill MD_HTTP_TOKEN, GITHUB_PAT, repo URL, hostname
+sudo mkdir -p /etc/editant
+sudo cp deploy/editant.env.example /etc/editant/env
+sudo chown <user>: /etc/editant/env && sudo chmod 0600 /etc/editant/env
+$EDITOR /etc/editant/env   # fill MD_HTTP_TOKEN, GITHUB_PAT, repo URL, hostname
 ```
 
 Quoting rules (the file feeds both shell `source` and systemd
@@ -52,19 +52,19 @@ branches").
 ## 3. Service
 
 ```sh
-sudo cp deploy/md-mcp.service /etc/systemd/system/
+sudo cp deploy/editant.service /etc/systemd/system/
 # adjust User=, Group=, and both ReadWritePaths= to MD_VAULT / MD_STATE_DIR
 sudo systemctl daemon-reload
-sudo systemctl enable --now md-mcp
-journalctl -u md-mcp -f
+sudo systemctl enable --now editant
+journalctl -u editant -f
 ```
 
 ## 4. Cloudflare Tunnel
 
 ```sh
 cloudflared tunnel login
-cloudflared tunnel create md-mcp
-cloudflared tunnel route dns md-mcp <hostname>
+cloudflared tunnel create editant
+cloudflared tunnel route dns editant <hostname>
 ```
 
 `/etc/cloudflared/config.yml`:
@@ -95,7 +95,7 @@ OAuth handshake and breaks the claude.ai connector (ADR-0014).
 - **Claude Code**:
 
   ```sh
-  claude mcp add --transport http md-mcp https://<hostname>/mcp \
+  claude mcp add --transport http editant https://<hostname>/mcp \
     --header "Authorization: Bearer <MD_HTTP_TOKEN>"
   ```
 
@@ -110,7 +110,7 @@ curl -s https://<hostname>/.well-known/oauth-authorization-server | jq .issuer
 # tool surface is guarded
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<hostname>/mcp   # 401
 # sync is healthy: write something from a client, then
-journalctl -u md-mcp --since -5min | grep -i warn   # expect nothing
+journalctl -u editant --since -5min | grep -i warn   # expect nothing
 git -C <vault> log --oneline -3                     # mcp(...) commits, pushed
 ```
 
@@ -132,8 +132,8 @@ Query in VictoriaLogs (the JSON lives in `_msg`; unit/host are stream fields
 by default):
 
 ```
-_time:1h _SYSTEMD_UNIT:"md-mcp.service" | unpack_json | duration_ms:>100
-_time:1h _SYSTEMD_UNIT:"md-mcp.service" | unpack_json | level:"WARN"
+_time:1h _SYSTEMD_UNIT:"editant.service" | unpack_json | duration_ms:>100
+_time:1h _SYSTEMD_UNIT:"editant.service" | unpack_json | level:"WARN"
 ```
 
 Note: `systemd-journal-upload` ships the whole host journal; swap in vector
@@ -143,13 +143,13 @@ the `Content-Type` header is required (VictoriaLogs silently ignores bodies
 sent as form data):
 
 ```
-MD_ON_COMMIT_HOOK='curl -s -X POST -H "Content-Type: application/stream+json" --data-binary @- "http://<vl-host>:9428/insert/jsonline?_stream_fields=app&app=md-mcp-events"'
+MD_ON_COMMIT_HOOK='curl -s -X POST -H "Content-Type: application/stream+json" --data-binary @- "http://<vl-host>:9428/insert/jsonline?_stream_fields=app&app=editant-events"'
 ```
 
 Operational notes: push failures surface as `sync_warning` on write responses
 and retry on a capped backoff; a backlog also drains at service start
 (ADR-0019). Keep `MD_GIT_SYNC_INTERVAL_SECS` on — it is the recovery upper
 bound. Rotating the PAT or the bearer token is an env-file edit +
-`systemctl restart md-mcp` (the claude.ai connector re-authorizes against the
+`systemctl restart editant` (the claude.ai connector re-authorizes against the
 new gate token only when its refresh token expires or is revoked — issued
 tokens stay valid until their own expiry).

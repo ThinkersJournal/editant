@@ -1,6 +1,6 @@
-"""Reusable stdio harness for the md-mcp end-to-end suite.
+"""Reusable stdio harness for the editant end-to-end suite.
 
-Dependency-free (standard library only): drives the real `md-server --stdio`
+Dependency-free (standard library only): drives the real `editant-server --stdio`
 binary over its JSON-RPC-on-stdio transport, exactly as an MCP client would.
 This exercises the shipped wire protocol — stdout purity, message framing,
 process lifecycle — which the in-process rmcp test (ADR-0012) does not.
@@ -25,7 +25,7 @@ class MCPError(RuntimeError):
 
 
 class MCPClient:
-    """An MCP client over one `md-server --stdio` subprocess.
+    """An MCP client over one `editant-server --stdio` subprocess.
 
     The constructor performs the `initialize` handshake, so a returned client
     is ready for `call`. stderr is drained on a background thread and kept for
@@ -108,7 +108,7 @@ class MCPClient:
             {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": {"name": "md-mcp-e2e", "version": "0.0.0"},
+                "clientInfo": {"name": "editant-e2e", "version": "0.0.0"},
             },
         )
         self.server_info = r.get("result", {})

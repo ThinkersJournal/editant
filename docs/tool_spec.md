@@ -1,4 +1,4 @@
-# md-mcp 도구 명세
+# editant 도구 명세
 
 MCP로 md note 파일을 관리하는 tool 명세를 제안한다. 먼저 범위에 대한 가정을 명시한다.
 
@@ -404,7 +404,7 @@ markdown 상대 링크 `[..](path.md)`는 이동으로 깨질 수 있음 — `up
 
 **읽기 전용 볼트** ([ADR-0030](adr/0030-read-only-vault.md)): `MD_READ_ONLY=1`이면 시퀀스가 fetch → write guard + flock 아래 fast-forward로 줄어든다 — sweep commit도 push도 없고 `pushed`는 항상 0. fast-forward가 불가능하면(갈라진 history, merge가 덮어쓸 로컬 변경) MCP error이며 아무것도 바꾸지 않는다. 기동 직후 1회, interval마다, 그리고 이 도구 호출 시 pull한다.
 
-**커밋 모델** ([ADR-0018](adr/0018-git-automation.md)): `MD_GIT_AUTO_COMMIT=1`이면 **모든 쓰기 배치가 착지 즉시 별도 커밋**이 된다 — path-scoped(`git add -- <touched paths>`, `-A` 아님), 메시지는 `mcp(<tool>): <n> notes`. 따라서 `sync_vault`의 sweep 커밋(`mcp(sync): checkpoint`, `add -A`)에는 **mcp 밖에서 만든 외부 편집만** 담기고, 쓰기 직후의 `status:"clean"`·`pushed:0`은 "변경이 유실됨"이 아니라 "이미 커밋(및 auto-push)됨"을 뜻한다. dot-디렉토리는 `.git/info/exclude`(`.md-mcp/`·`.*/`)로 sweep에서도 제외된다 — listing의 숨김 규칙과 동일 경계. 커밋 메시지는 자동 생성만 지원(호출자 지정 메시지는 미지원).
+**커밋 모델** ([ADR-0018](adr/0018-git-automation.md)): `MD_GIT_AUTO_COMMIT=1`이면 **모든 쓰기 배치가 착지 즉시 별도 커밋**이 된다 — path-scoped(`git add -- <touched paths>`, `-A` 아님), 메시지는 `mcp(<tool>): <n> notes`. 따라서 `sync_vault`의 sweep 커밋(`mcp(sync): checkpoint`, `add -A`)에는 **mcp 밖에서 만든 외부 편집만** 담기고, 쓰기 직후의 `status:"clean"`·`pushed:0`은 "변경이 유실됨"이 아니라 "이미 커밋(및 auto-push)됨"을 뜻한다. dot-디렉토리는 `.git/info/exclude`(`.editant/`·`.*/`)로 sweep에서도 제외된다 — listing의 숨김 규칙과 동일 경계. 커밋 메시지는 자동 생성만 지원(호출자 지정 메시지는 미지원).
 
 ---
 
@@ -413,7 +413,7 @@ markdown 상대 링크 `[..](path.md)`는 이동으로 깨질 수 있음 — `up
 - **Path traversal 차단**: 모든 path를 vault root 기준 canonicalize 후 root 밖 이탈 검증. `..`, symlink escape, absolute path 거부. 이 부류 MCP의 1순위 보안 결함. vault root 자체를 가리키는 path(`[]`)에 대한 파괴적 연산(delete/move)도 거부. 세그먼트 단위 검사(`SEGMENT`)는 이보다 앞서 wire 경계에서 일어난다([ADR-0029](adr/0029-path-segments.md)).
 - **Atomic write**: 동일 디렉토리에 temp 파일 작성 후 `rename(2)`로 교체. partial write 방지. cross-filesystem rename은 atomic 보장 안 되므로 vault 내부 temp 사용. **다중 파일 batch의 원자성은 서버가 보장**: 적용 전 영향받는 모든 파일의 원본을 백업(또는 write-ahead 저널 기록)하고 전 item을 temp로 선작성 → 일괄 rename으로 commit. 도중 어느 rename이라도 실패하면 백업으로 **전부 롤백**해 무적용으로 되돌린다. commit 중 crash가 나면 서버 재시작 시 저널을 보고 incomplete batch를 롤백해 일관성을 복구한다. 롤백은 op별 undo(create→생성파일 삭제, delete→trash 복원, edit/overwrite→백업 복원). (이 트랜잭션 메커니즘은 ADR 대상.)
 - **동시성·격리**: readers-writer 락 — 쓰기는 직렬화(단일 exclusive write lease), 읽기는 서로 동시 허용하되 **commit 단계와는 배타**. 따라서 read는 진행 중 commit과 겹치지 않아 다중 파일 read도 torn snapshot(파일 간 신·구 혼재)을 보지 않는다. 외부 sync의 변경 감지는 `expected_hash`가 담당하는 별개 층.
-- **내부 상태 격리**: 트랜잭션 저널·원본 백업·delete trash는 노트 네임스페이스 **밖**에 둔다(vault 외부 또는 `.md-mcp/` 숨김 디렉토리). `list_notes`/`search_notes`는 dot-디렉토리와 이 내부 디렉토리를 기본 제외해 메모리·sync 오염을 막는다.
+- **내부 상태 격리**: 트랜잭션 저널·원본 백업·delete trash는 노트 네임스페이스 **밖**에 둔다(vault 외부 또는 `.editant/` 숨김 디렉토리). `list_notes`/`search_notes`는 dot-디렉토리와 이 내부 디렉토리를 기본 제외해 메모리·sync 오염을 막는다.
 - **Batch transaction 경계**: 파괴적 도구의 all-or-nothing은 "전부 적용 또는 전부 미적용"을 실제로 보장해야 한다. batch 검증(전 item 대상 해석·충돌·hash 확인)을 모두 통과한 뒤에야 write 단계로 진입. 검증/적용 단계를 분리한다.
 - **대상 겹침 금지 (파괴적 batch 공통)**: 한 batch에서 두 item의 대상이 **동일하거나 포함관계**면 거부 — path 레벨(조상↔자손 디렉토리·파일: `move`의 source, `delete`의 path), 섹션 레벨(조상↔자손 heading_path: `edit_sections`). `move`는 추가로 **최종 destination 중복**·**destination이 batch 내 다른 source와 동일 또는 그 하위**(swap·chain·비워지는 경로로의 이동)도 거부 — swap은 temp 이름 경유. 예외: destination이 다른 item의 **destination** subtree 안인 중첩은 final-tree 의미론으로 허용, 조상 destination부터 적용([ADR-0024](adr/0024-unified-move-primitive.md)). 도구가 늘어도 이 원칙을 따른다.
 - **heading_path 매칭·정규화**: heading_path는 **조상 heading을 포함**하므로 부모가 다른 동명 heading(`# Q1 > ## Status` vs `# Q2 > ## Status`)은 서로 다른 path라 구분된다 — `occurrence`는 *full heading_path가 완전히 같은*(같은 부모 아래 형제 중복) 경우에만 발생/필요. 그때 `occurrence` 없으면 다수 매칭 → error, 있으면 문서 순서 1-based 선택. **매칭 우선순위**: full chain **정확 일치가 우선**이며, 정확 일치가 하나도 없을 때만 suffix 매칭(짧은 경로로 깊은 섹션 지정)을 fallback으로 허용 — suffix 매칭은 유일할 때만 성립하고 `occurrence`와 조합 불가(occurrence 번호는 outline의 정확-일치 그룹 기준이므로). heading 비교 시 trailing `#`, 공백, inline markdown 정규화 기준을 명시(읽기/쓰기 도구가 동일 기준을 써야 `read_outlines`로 본 `occurrence`가 `edit_sections`에서 동일하게 해석됨). path 비교·heading_path 매칭·dedup은 **Unicode NFC 정규화** 후 수행(macOS NFD↔Linux NFC 다기기 sync 대응); `search_notes`의 본문·파일명 키워드 매칭도 동일하게 NFC 정규화 후 비교한다. heading 텍스트는 위 정규화 후 **대소문자 구분**(case-sensitive).

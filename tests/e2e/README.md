@@ -1,9 +1,9 @@
 # stdio end-to-end tests
 
-Black-box tests that drive the shipped `md-server --stdio` binary over its real
+Black-box tests that drive the shipped `editant-server --stdio` binary over its real
 JSON-RPC-on-stdio transport — the same wire a production MCP client uses. They
 complement, and do not replace, the in-process rmcp protocol test
-(`crates/md-server/tests/e2e.rs`, [ADR-0012]) and the per-module unit tests:
+(`crates/editant-server/tests/e2e.rs`, [ADR-0012]) and the per-module unit tests:
 this layer exercises stdout purity, message framing, process lifecycle, and
 end-user tool behavior that only the external transport reveals. See
 [ADR-0015](../../docs/adr/0015-stdio-end-to-end-suite.md) for the rationale.
@@ -12,7 +12,7 @@ end-user tool behavior that only the external transport reveals. See
 
 ```sh
 python3 tests/e2e/run.py            # build release, run everything
-python3 tests/e2e/run.py --no-build # reuse target/release/md-server
+python3 tests/e2e/run.py --no-build # reuse target/release/editant-server
 python3 tests/e2e/run.py --only hardening
 python3 tests/e2e/run.py --only fuzz # opt-in fuzz campaign (not in the gate)
 python3 tests/e2e/run.py --only fuzz --fuzz-seed 99 --fuzz-iters 500

@@ -10,7 +10,7 @@ Destructive batches (`edit_sections`, `edit_properties`, `delete_notes`,
 `rename_notes`, `relocate_notes`) are all-or-nothing across **multiple files**:
 either every change lands or none does, even if the process crashes mid-batch
 ([tool_spec §4](../tool_spec.md)). strata delegates this to an out-of-process git
-daemon (`git reset --hard`); md-mcp has no git and must guarantee it itself.
+daemon (`git reset --hard`); editant has no git and must guarantee it itself.
 
 A bulk rename of N files is not atomic (N separate `rename(2)` calls), so a crash
 can leave some files changed and some not. We need a journal that lets recovery
@@ -20,8 +20,8 @@ fixes it: an interrupted batch rolls back to **no effect**.
 ## Decision
 
 We will implement a **write-ahead undo journal with rename-based backups**, in
-`md-core::transaction`, operating through the vault's `cap-std` `Dir`. Internal
-state lives in a hidden `.md-mcp/` directory under the vault root (journal,
+`editant-core::transaction`, operating through the vault's `cap-std` `Dir`. Internal
+state lives in a hidden `.editant/` directory under the vault root (journal,
 backups, trash), excluded from listings.
 
 A batch is a list of primitive ops — `Write{path, content}` (overwrite an existing
@@ -60,7 +60,7 @@ Non-destructive tools (`create_notes`, `append_notes`) are partial-success and d
   rename-based backups are cheap and handle directories; tolerant undo makes
   recovery correct regardless of where a crash struck.
 - Negative: a journal fsync per op (the cost of durability); the backup/trash
-  living in-vault under `.md-mcp/` must be excluded from every listing and never
+  living in-vault under `.editant/` must be excluded from every listing and never
   be a traversal target.
 - Neutral: `batch_id` uses `SystemTime` + a process counter; recovery is keyed on
   the `committed` flag, the single commit point.

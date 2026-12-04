@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-This directory holds the Architecture Decision Records (ADRs) for md-mcp, in the
+This directory holds the Architecture Decision Records (ADRs) for editant, in the
 [Michael Nygard format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
 See [ADR-0001](0001-record-architecture-decisions.md) for the process itself.
 

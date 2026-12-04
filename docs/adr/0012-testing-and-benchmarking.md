@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-md-mcp is built foundations-first and test-driven; correctness of the parser,
+editant is built foundations-first and test-driven; correctness of the parser,
 frontmatter splice, transaction engine, and tool envelopes must be provable, and
 the hot paths (parse, hash, splice, patch) need a measurable baseline. Benchmark
 results should be kept for comparison without polluting the repository.
@@ -17,12 +17,12 @@ results should be kept for comparison without polluting the repository.
   subsystem, covering the spec's edge cases (multibyte byte-accuracy, NFC,
   code-fence exclusion, type fidelity, all-or-nothing rejection, crash recovery,
   traversal corpus).
-- **An end-to-end protocol test** (`crates/md-server/tests/e2e.rs`) drives the
+- **An end-to-end protocol test** (`crates/editant-server/tests/e2e.rs`) drives the
   real server with an in-process rmcp client over a duplex transport: initialize,
   `tools/list` (asserting the full 12-tool surface), and a structured tool call.
   rmcp's `client` feature is a dev-dependency only, so the shipped binary stays
   client-free.
-- **Benchmarks with `criterion`**, harness crate `md-core/benches/`, measuring
+- **Benchmarks with `criterion`**, harness crate `editant-core/benches/`, measuring
   parse, content-hash, frontmatter splice, and section patch on representative
   notes. Verification runs them with `CRITERION_HOME=$PWD/.local/bench`, so
   criterion's reports and history land in the git-ignored `.local/` directory and

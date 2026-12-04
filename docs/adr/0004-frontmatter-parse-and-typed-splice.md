@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-md-mcp handles YAML frontmatter in two directions ([tool_spec §4](../tool_spec.md)):
+editant handles YAML frontmatter in two directions ([tool_spec §4](../tool_spec.md)):
 
 - **Read / filter** needs a *parsed object* with full type fidelity — a string
   `"123"` must stay a string, distinct from the number `123`; `true`/`null`/lists/
@@ -18,7 +18,7 @@ md-mcp handles YAML frontmatter in two directions ([tool_spec §4](../tool_spec.
 
 No serde-based YAML serializer can satisfy the write requirement: round-tripping a
 whole document reorders keys and re-quotes scalars. strata solves this by never
-deserializing YAML at all (it only line-scans for tags). md-mcp cannot — it needs
+deserializing YAML at all (it only line-scans for tags). editant cannot — it needs
 the parsed object for reads and filters.
 
 ## Decision

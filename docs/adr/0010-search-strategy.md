@@ -10,7 +10,7 @@ Accepted
 filename, and frontmatter fields, returns snippets, and pages results
 ([tool_spec §2](../tool_spec.md)). BM25 ranking is explicitly *optional*, and a
 personal vault is small (well under 10k notes). strata uses `tantivy`, a full
-embedded search engine — overkill here, and md-mcp drops the semantic/embedding
+embedded search engine — overkill here, and editant drops the semantic/embedding
 features that motivated it.
 
 ## Decision

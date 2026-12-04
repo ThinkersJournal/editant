@@ -34,7 +34,7 @@ Four constraints bound any design here:
 - No request body limit is configured anywhere in the server, so axum's 2 MiB
   default is in force on every route.
 - Filenames arrive in a different Unicode normalization than a caller types.
-  md-core already carries NFC comparison for vault paths for exactly this reason.
+  editant-core already carries NFC comparison for vault paths for exactly this reason.
 - The vault is edited concurrently from a conversation while a script holds a
   copy of a note, so a blind write can silently lose the other side's edit.
 - Issued OAuth tokens ([ADR-0014](0014-oauth-authentication.md)) carry no scope.

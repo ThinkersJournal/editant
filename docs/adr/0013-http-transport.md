@@ -7,7 +7,7 @@ Accepted
 Revises the "MCP SDK and transport" decision of
 [ADR-0002](0002-implementation-language-and-stack.md): that ADR chose **stdio
 transport only** and explicitly rejected an HTTP transport (and the axum / tower
-stack) on the grounds that md-mcp "has no network surface". This ADR reverses
+stack) on the grounds that editant "has no network surface". This ADR reverses
 that specific sub-decision. The rest of ADR-0002 (language, workspace layout,
 core library set) stands unchanged.
 
@@ -19,7 +19,7 @@ sessions; see "Concurrency across sessions" below.
 
 ## Context
 
-ADR-0002 framed md-mcp as a local, single-vault server consumed by a desktop MCP
+ADR-0002 framed editant as a local, single-vault server consumed by a desktop MCP
 client over stdio, and treated "no network surface" as a fixed premise. That
 premise has changed: we now want the server reachable over HTTP — so it can be
 run once and shared by multiple or remote MCP clients, and so web-based clients
@@ -34,9 +34,9 @@ feature: a `StreamableHttpService` that is a `tower_service::Service` over
 `http::Request`, plus a `LocalSessionManager` for in-process session state. It
 does **not** bind a socket; the application supplies the HTTP server harness.
 
-`MdServer::serve(transport)` is already transport-agnostic (the stdio binary and
+`EditantServer::serve(transport)` is already transport-agnostic (the stdio binary and
 the in-process e2e test both call it with different transports), so the tool
-surface and `md-core` are untouched by this change. The work is confined to the
+surface and `editant-core` are untouched by this change. The work is confined to the
 binary: dependency features, configuration, transport selection, and an HTTP
 serving path.
 
@@ -60,7 +60,7 @@ validation. (axum is pulled `default-features = false` with only `http1` + `toki
 so the build is HTTP/1.1-only today and the HTTP-2 caveat is precautionary; the
 minimal feature set also drops axum's unused extractors/json/query.) Sessions are
 stateful, backed by rmcp's `LocalSessionManager`. The
-service factory hands each session a cheap `MdServer::clone()`, so all sessions
+service factory hands each session a cheap `EditantServer::clone()`, so all sessions
 share the one `Arc<Vault>` and the one readers-writer commit lock (ADR-0008) —
 write serialization holds across sessions, not just within one.
 
@@ -69,7 +69,7 @@ write serialization holds across sessions, not just within one.
 HTTP removes the "one client" premise: multiple clients, and multiple sessions,
 are live at once. We will preserve ADR-0008's readers-writer discipline across
 them by construction — the `StreamableHttpService` factory hands **every session a
-clone of the one `MdServer`**, and that clone shares the same `Arc<Vault>` and the
+clone of the one `EditantServer`**, and that clone shares the same `Arc<Vault>` and the
 same `Arc<RwLock<()>>`. So:
 
 - reads (`read`-guard) from any session run concurrently;
@@ -77,7 +77,7 @@ same `Arc<RwLock<()>>`. So:
   **across sessions**, not just within one — the spec's "a multi-note read never
   observes a partially-applied batch" guarantee holds server-wide.
 
-The factory must clone the shared server; constructing an independent `MdServer`
+The factory must clone the shared server; constructing an independent `EditantServer`
 (hence an independent lock) per session would silently break write serialization.
 An e2e test asserts the invariant: two concurrent sessions, concurrent writes that
 both commit, and each session reading back the other's note.
@@ -85,13 +85,13 @@ both commit, and each session reading back the other's note.
 The blocking-file-I/O-under-the-guard cost ADR-0008 already accepted is now
 reached by more concurrent callers. It remains acceptable at personal-vault scale
 (small notes, sub-millisecond commits, `rt-multi-thread` so reads still progress
-on other workers); moving `md-core`'s synchronous I/O onto `spawn_blocking` is the
-escape hatch if real contention appears, and stays deferred — md-mcp is not tuned
+on other workers); moving `editant-core`'s synchronous I/O onto `spawn_blocking` is the
+escape hatch if real contention appears, and stays deferred — editant is not tuned
 for high concurrency.
 
 Cross-process isolation is unchanged from ADR-0008 and still deferred: two servers
 cannot bind the same `MD_HTTP_ADDR`, but two servers on different addresses over
-one vault are not prevented. Running md-mcp as a shared HTTP server makes the
+one vault are not prevented. Running editant as a shared HTTP server makes the
 single-instance file lock ADR-0008 sketched (`std::fs::File::try_lock`, zero
 dependencies) more attractive; it is left to a follow-up.
 
@@ -149,7 +149,7 @@ The security posture is layered:
   `blake3::Hash`'s constant-time `==` — so neither timing nor length leaks. No
   token means no auth — acceptable only because the default is loopback; a
   non-loopback bind with no token logs a warning at startup.
-- **No TLS in-process.** We will not terminate TLS in md-server; an exposed
+- **No TLS in-process.** We will not terminate TLS in editant-server; an exposed
   deployment terminates TLS and may add stronger auth upstream (reverse proxy /
   Cloudflare tunnel). The bearer token travels in clear otherwise — a non-loopback
   bind logs this reminder at startup, and the docs state it plainly.
@@ -159,7 +159,7 @@ stdout-is-the-protocol-channel invariant can never be violated by a config slip.
 
 ### Code shape
 
-A new `md_server::http` module owns `router(server, &HttpConfig) -> axum::Router`
+A new `editant_server::http` module owns `router(server, &HttpConfig) -> axum::Router`
 (service construction + the two guards + optional auth layer) and
 `serve(server, &HttpConfig)` (bind + `axum::serve` with graceful shutdown on
 Ctrl-C / SIGTERM). `Config` gains a
@@ -175,7 +175,7 @@ paths.
 - Positive: the server is reachable over the current-standard MCP network
   transport; one running instance can serve multiple or remote clients and
   HTTP-only (e.g. web) MCP clients; stdio still works unchanged for the desktop
-  zero-config case; the `MdServer`/`md-core` boundary made this a binary-only
+  zero-config case; the `EditantServer`/`editant-core` boundary made this a binary-only
   change.
 - Negative: we take on the axum / tower / hyper dependency tree (and reqwest,
   pulled in transitively as a dev-dependency via rmcp's

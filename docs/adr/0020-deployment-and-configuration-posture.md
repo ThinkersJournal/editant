@@ -39,10 +39,10 @@ Facts that constrain the choice:
 ## Decision
 
 We will deploy as a **systemd system service** reading **one env file**
-(`/etc/md-mcp/env`, mode `0600`), fronted by **cloudflared** as its own service.
+(`/etc/editant/env`, mode `0600`), fronted by **cloudflared** as its own service.
 We will **not** introduce `config.toml` (or any config-file format). Sample
 deployment assets live in `deploy/` — a hardened unit file, an annotated
-`md-mcp.env.example`, and a step-by-step guide — kept dual-compatible: the same
+`editant.env.example`, and a step-by-step guide — kept dual-compatible: the same
 env file parses under both shell `source` (dev `run.sh`) and systemd
 `EnvironmentFile=` (values needing spaces are single-quoted, which both parsers
 accept; neither expands `${…}`, which the runtime-expanded credential helper

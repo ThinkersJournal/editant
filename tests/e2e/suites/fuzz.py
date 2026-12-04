@@ -25,7 +25,7 @@ not, that is the server working):
   3. No crash    — the process stays alive; stderr never shows a panic.
   4. Well-formed — every response has a `result` or an `error`.
   5. Jail        — nothing is read from, written to, or leaked outside the
-                   vault; the internal `.md-mcp` tree is never written by a tool.
+                   vault; the internal `.editant` tree is never written by a tool.
 
 `run(binary, t, scratch, iters=..., seed=...)` drives it; it manages its own
 vault(s) and subprocess(es) under `scratch`, restarting the server if a fuzz
@@ -64,10 +64,10 @@ HOSTILE_PATHS = [
     "/etc/passwd",
     "\\\\unc\\share\\x.md",
     "a/b/../../../secret_outside.txt",
-    ".md-mcp/journal/x.json",
-    ".md-mcp/backup/y",
-    "./.md-mcp/x.md",
-    ".md-mcp/",
+    ".editant/journal/x.json",
+    ".editant/backup/y",
+    "./.editant/x.md",
+    ".editant/",
     "nul.md",
     "con.md",
     "a\x00.md",

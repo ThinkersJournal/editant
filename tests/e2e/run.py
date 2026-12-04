@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""End-to-end test runner for md-mcp over stdio.
+"""End-to-end test runner for editant over stdio.
 
-Builds the release `md-server` binary (unless `--no-build`), then drives it
+Builds the release `editant-server` binary (unless `--no-build`), then drives it
 through the functional and hardening suites in isolated temp vaults. Prints a
 combined summary and exits non-zero if any check fails — suitable as a
 pre-commit / pre-merge / pre-push gate (see `make check`).
@@ -29,13 +29,13 @@ from harness import MCPClient, Runner  # noqa: E402
 from suites import fuzz, functional, hardening  # noqa: E402
 
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-DEFAULT_BINARY = os.path.join(REPO_ROOT, "target", "release", "md-server")
+DEFAULT_BINARY = os.path.join(REPO_ROOT, "target", "release", "editant-server")
 
 
 def build_binary(quiet: bool) -> None:
-    print("• building release md-server …")
+    print("• building release editant-server …")
     r = subprocess.run(
-        ["cargo", "build", "--release", "-p", "md-server"],
+        ["cargo", "build", "--release", "-p", "editant-server"],
         cwd=REPO_ROOT,
         capture_output=quiet,
         text=True,
@@ -48,7 +48,7 @@ def build_binary(quiet: bool) -> None:
 
 def run_functional(binary: str, t: Runner) -> None:
     print("\n### functional")
-    with tempfile.TemporaryDirectory(prefix="mdmcp-e2e-func-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="editant-e2e-func-") as scratch:
         vault = os.path.join(scratch, "vault")
         os.makedirs(vault)
         functional.build_fixtures(vault)
@@ -58,21 +58,21 @@ def run_functional(binary: str, t: Runner) -> None:
 
 def run_hardening(binary: str, t: Runner) -> None:
     print("\n### hardening")
-    with tempfile.TemporaryDirectory(prefix="mdmcp-e2e-hard-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="editant-e2e-hard-") as scratch:
         hardening.run(binary, t, scratch)
 
 
 def run_fuzz(binary: str, t: Runner, iters: int, seed: int) -> None:
     print("\n### fuzz")
-    with tempfile.TemporaryDirectory(prefix="mdmcp-e2e-fuzz-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="editant-e2e-fuzz-") as scratch:
         fuzz.run(binary, t, scratch, iters=iters, seed=seed)
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="md-mcp stdio end-to-end tests")
+    ap = argparse.ArgumentParser(description="editant stdio end-to-end tests")
     ap.add_argument("--no-build", action="store_true", help="use the existing binary")
     ap.add_argument("--only", choices=["functional", "hardening", "fuzz"], help="run one suite")
-    ap.add_argument("--binary", default=DEFAULT_BINARY, help="path to md-server")
+    ap.add_argument("--binary", default=DEFAULT_BINARY, help="path to editant-server")
     ap.add_argument("--fuzz-iters", type=int, default=250,
                     help="fuzz rounds per tool (default 250)")
     ap.add_argument("--fuzz-seed", type=int, default=1337,
