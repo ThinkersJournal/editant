@@ -403,14 +403,17 @@ mod tests {
             }],
         )
         .unwrap();
-        // The hook runs asynchronously; poll briefly for its output.
-        for _ in 0..100 {
-            if out.exists() {
+        // The hook runs asynchronously. Poll for the record, not the file: the
+        // shell's `>>` creates the file before `cat` has written to it.
+        let want = "\"tool\":\"create_notes\"";
+        let mut text = String::new();
+        for _ in 0..500 {
+            text = std::fs::read_to_string(&out).unwrap_or_default();
+            if text.contains(want) {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        let text = std::fs::read_to_string(&out).unwrap();
-        assert!(text.contains("\"tool\":\"create_notes\""), "got: {text}");
+        assert!(text.contains(want), "got: {text}");
     }
 }

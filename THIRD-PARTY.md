@@ -52,6 +52,8 @@ upstream's.
 - An `SPDX-License-Identifier: MIT` line was added to the `.rs` files, and `cargo fmt` was run.
 - `tests/e2e/` was updated to send ADR-0029 segment-array paths. At the commit above it still sends string paths and
   fails against upstream's own server.
+- A race in one upstream unit test (`hook_receives_each_record_on_stdin`, `events.rs`) was fixed: it now waits for the
+  record, not just for the output file.
 
 ### Files copied from upstream
 
