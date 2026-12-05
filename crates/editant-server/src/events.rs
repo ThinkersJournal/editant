@@ -398,6 +398,8 @@ mod tests {
         );
     }
 
+    // Hooks run through `/bin/sh`.
+    #[cfg(unix)]
     #[tokio::test]
     async fn hook_receives_each_record_on_stdin() {
         let dir = tempfile::tempdir().unwrap();
