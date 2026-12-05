@@ -123,11 +123,18 @@ def run(binary: str, t: Runner, scratch: str) -> None:
     t.check("extra field ignored (lenient)", sc(c.call("read_notes", {"paths": [P("legit.md")], "bogus": 1})).get("notes") is not None)
     r = c.call("read_notes", {"paths": [P("ghost.md")]})
     t.check("business 'missing' is not isError", r["result"].get("isError") in (False, None) and sc(r)["notes"][0]["exists"] is False)
-    # Deep-nested JSON is rejected as a parse error and the server stays alive.
-    nested = json.loads("[" * 400 + "]" * 400)
-    resp = c.request("tools/call", {"name": "create_notes", "arguments": {"notes": [{"path": P("d.md"), "content": "x\n", "frontmatter": {"d": nested}}]}})
-    alive = sc(c.request("tools/list", {})) is not None or c.tools() is not None
-    t.check("deep nesting rejected, server alive", ("error" in resp or is_err(resp)) and alive)
+    # JSON-RPC: input that cannot be parsed gets error -32700 with a null id.
+    def parse_error(line):
+        c._stdin.write(line + "\n")
+        c._stdin.flush()
+        resp = c._recv()
+        return resp.get("id") is None and resp.get("error", {}).get("code") == -32700
+    t.check("garbage -> parse error", parse_error("not json"))
+    # Nesting past the parser's recursion limit counts as unparsable.
+    deep = '{"jsonrpc":"2.0","id":999999,"method":"tools/call","params":{"name":"create_notes","arguments":{"notes":[{"path":["d.md"],"content":"x","frontmatter":{"d":' + "[" * 400 + "]" * 400 + "}}]}}}"
+    rejected = parse_error(deep)
+    written = sc(c.call("read_notes", {"paths": [P("d.md")]}))["notes"][0]["exists"]
+    t.check("deep nesting rejected, nothing written, server alive", rejected and not written)
     c.close()
 
     # -- crash recovery ----------------------------------------------------
