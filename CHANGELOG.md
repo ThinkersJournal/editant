@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 - 2026-12-05 (allocated by pm-assist)
 
 - rmcp 3 ignores unparsable stdio input. EditAnt keeps answering it with JSON-RPC "Parse error" (-32700, null id), so stdio behaviour is unchanged.
 - Dependencies to latest stable: rmcp 3.12, serde-saphyr 2.2 (no longer an exact pin), getrandom 0.4, sha2 0.11, base64 0.23, lockfile refreshed.
