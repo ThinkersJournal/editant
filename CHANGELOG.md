@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** minimum Rust version raised from 1.95 to 1.100; toolchain pinned to 1.100.1.
+
 ## 0.1.1 - 2026-12-05 (allocated by pm-assist)
 
 - rmcp 3 ignores unparsable stdio input. EditAnt keeps answering it with JSON-RPC "Parse error" (-32700, null id), so stdio behaviour is unchanged.
