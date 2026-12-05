@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Breaking:** minimum Rust version raised from 1.95 to 1.100; toolchain pinned to 1.100.1.
+- `HANDOFF.md` is no longer tracked.
 
 ## 0.1.1 - 2026-12-05 (allocated by pm-assist)
 

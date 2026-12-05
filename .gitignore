@@ -12,3 +12,6 @@
 # Python bytecode from the e2e test harness
 __pycache__/
 *.pyc
+
+# Lane notes, kept local.
+/HANDOFF.md
