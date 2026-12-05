@@ -190,11 +190,28 @@ impl Vault {
     #[must_use]
     pub fn is_internal_path(rel: &str) -> bool {
         match Self::validate_rel(rel) {
-            Ok(clean) => PROTECTED_DIRS
-                .iter()
-                .any(|d| clean == *d || clean.starts_with(&format!("{d}/"))),
+            Ok(clean) => clean
+                .split('/')
+                .next()
+                .is_some_and(Self::names_protected_dir),
             Err(_) => false,
         }
+    }
+
+    /// Whether the top-level name `first` can open a protected directory. The
+    /// filesystem may accept more spellings than the one on disk: another
+    /// case, an NTFS stream suffix (`:...`), trailing dots or spaces, and on
+    /// Windows an 8.3 short name (`GIT~1`). Short names are refused by shape,
+    /// since which one a directory got depends on the volume.
+    fn names_protected_dir(first: &str) -> bool {
+        let name = first.split(':').next().unwrap_or(first);
+        let name = name.trim_end_matches(['.', ' ']);
+        let short_name = cfg!(windows)
+            && name.len() <= 8
+            && name.split_once('~').is_some_and(|(base, n)| {
+                !base.is_empty() && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
+            });
+        short_name || PROTECTED_DIRS.iter().any(|d| name.eq_ignore_ascii_case(d))
     }
 
     /// Whether `rel` names a Markdown note.
@@ -884,6 +901,44 @@ mod tests {
             .unwrap();
         let e = vault.read_note(".editant/trash/a.md").unwrap_err();
         assert_eq!(e.code, Code::NotFound);
+    }
+
+    #[test]
+    fn nested_paths_keep_forward_slashes() {
+        assert_eq!(Vault::validate_rel("a/./b/c.md").unwrap(), "a/b/c.md");
+        assert!(Vault::is_internal_path(".git/hooks/x"));
+        assert!(Vault::validate_note_rel(".editant/trash/x.md").is_err());
+    }
+
+    #[test]
+    fn other_spellings_of_protected_dirs_are_refused() {
+        let (vdir, vault) = temp_vault();
+        let mut dirs = vec![".GIT", ".Git", ".git::$INDEX_ALLOCATION", ".EDITANT"];
+        if cfg!(windows) {
+            dirs.extend(["GIT~1", "EDITAN~1"]);
+        }
+        for real in [".git", ".editant"] {
+            std::fs::create_dir_all(vdir.path().join(real)).unwrap();
+            std::fs::write(vdir.path().join(real).join("n.md"), b"x").unwrap();
+        }
+        for dir in dirs {
+            let path = format!("{dir}/n.md");
+            let e = vault
+                .create_note(&format!("{dir}/c.md"), b"x", false)
+                .unwrap_err();
+            assert_eq!(e.code, Code::Traversal, "{dir}");
+            assert_eq!(vault.read_note(&path).unwrap_err().code, Code::NotFound);
+            let e = vault
+                .commit_batch(&[crate::Op::Delete { path }])
+                .unwrap_err();
+            assert_eq!(e.code, Code::Traversal, "{dir}");
+        }
+        for real in [".git", ".editant"] {
+            assert!(vdir.path().join(real).join("n.md").exists());
+            assert!(!vdir.path().join(real).join("c.md").exists());
+        }
+        assert!(!Vault::is_internal_path(".gitignore"));
+        assert!(!Vault::is_internal_path("meeting notes ~ 2026/a.md"));
     }
 
     #[test]
