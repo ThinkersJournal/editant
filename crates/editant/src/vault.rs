@@ -198,6 +198,93 @@ impl Vault {
         }
     }
 
+    /// Whether `rel` is off-limits to note operations: a protected directory
+    /// by name, or reached through a symlink.
+    pub(crate) fn is_protected(&self, rel: &str) -> bool {
+        Self::is_internal_path(rel) || self.links_into_protected(rel)
+    }
+
+    /// Whether following the symlinks in `rel` leads into a protected
+    /// directory, whatever the link is called. A chain that cannot be followed
+    /// counts as one. A path through no link is false unless a protected
+    /// directory is itself a link and `rel` names its target.
+    pub(crate) fn links_into_protected(&self, rel: &str) -> bool {
+        let Ok(clean) = Self::validate_rel(rel) else {
+            return false;
+        };
+        let Some((real, followed)) = self.follow_links(&clean) else {
+            return true;
+        };
+        if followed && real.first().is_some_and(|n| Self::names_protected_dir(n)) {
+            return true;
+        }
+        // `.git` or `.editant` may be a link to a directory under another name.
+        PROTECTED_DIRS.iter().any(|dir| {
+            let aliased = self
+                .root
+                .symlink_metadata(dir)
+                .is_ok_and(|m| m.file_type().is_symlink());
+            aliased
+                && self.follow_links(dir).is_none_or(|(target, _)| {
+                    !target.is_empty()
+                        && real.len() >= target.len()
+                        && real
+                            .iter()
+                            .zip(&target)
+                            .all(|(a, b)| a.eq_ignore_ascii_case(b))
+                })
+        })
+    }
+
+    /// The components `clean` really names once every existing symlink on the
+    /// way (dangling ones included) is followed, and whether there was one.
+    /// `None` for an unreadable link or too long a chain. A target that leaves
+    /// the vault ends the walk: `cap-std` refuses to follow it.
+    fn follow_links(&self, clean: &str) -> Option<(Vec<String>, bool)> {
+        const MAX_LINKS: usize = 40;
+        let mut todo: Vec<String> = clean.split('/').rev().map(String::from).collect();
+        let mut real: Vec<String> = Vec::new();
+        let mut links = 0;
+        while let Some(seg) = todo.pop() {
+            match seg.as_str() {
+                "." => continue,
+                ".." => {
+                    if real.pop().is_none() {
+                        break;
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+            real.push(seg);
+            let path = real.join("/");
+            let is_link = self
+                .root
+                .symlink_metadata(&path)
+                .is_ok_and(|m| m.file_type().is_symlink());
+            if !is_link {
+                continue;
+            }
+            links += 1;
+            if links > MAX_LINKS {
+                return None;
+            }
+            let target = self.root.read_link_contents(&path).ok()?;
+            real.pop();
+            let mut parts = Vec::new();
+            for comp in target.components() {
+                match comp {
+                    Component::Normal(s) => parts.push(s.to_str()?.to_string()),
+                    Component::CurDir => {}
+                    Component::ParentDir => parts.push("..".to_string()),
+                    Component::RootDir | Component::Prefix(_) => return Some((real, true)),
+                }
+            }
+            todo.extend(parts.into_iter().rev());
+        }
+        Some((real, links > 0))
+    }
+
     /// Whether the top-level name `first` can open a protected directory. The
     /// filesystem may accept more spellings than the one on disk: another
     /// case, an NTFS stream suffix (`:...`), trailing dots or spaces, and on
@@ -212,6 +299,16 @@ impl Vault {
                 !base.is_empty() && !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())
             });
         short_name || PROTECTED_DIRS.iter().any(|d| name.eq_ignore_ascii_case(d))
+    }
+
+    /// [`Code::Traversal`] when a symlink leads `rel` into a protected directory.
+    pub(crate) fn refuse_link_into_protected(&self, rel: &str) -> Result<()> {
+        if self.links_into_protected(rel) {
+            return Err(Error::traversal(format!(
+                "cannot target a protected directory: {rel}"
+            )));
+        }
+        Ok(())
     }
 
     /// Whether `rel` names a Markdown note.
@@ -296,12 +393,15 @@ impl Vault {
     /// Whether a note or directory exists at `rel`.
     pub fn exists(&self, rel: &str) -> Result<bool> {
         let clean = self.resolve_rel(rel)?;
-        Ok(self.root.exists(clean))
+        Ok(!self.links_into_protected(&clean) && self.root.exists(clean))
     }
 
     /// Whether `rel` exists and is a directory.
     pub fn is_dir(&self, rel: &str) -> Result<bool> {
         let clean = self.resolve_rel(rel)?;
+        if self.links_into_protected(&clean) {
+            return Ok(false);
+        }
         Ok(self
             .root
             .metadata(clean)
@@ -322,7 +422,7 @@ impl Vault {
         let Ok(clean) = self.resolve_rel(rel) else {
             return false;
         };
-        if clean.is_empty() || Self::is_internal_path(&clean) {
+        if clean.is_empty() || self.is_protected(&clean) {
             return false;
         }
         self.root.remove_dir(&clean).is_ok()
@@ -333,7 +433,7 @@ impl Vault {
     /// either reports the note as absent.
     pub fn read_note(&self, rel: &str) -> Result<String> {
         let clean = self.resolve_rel(rel)?;
-        if Self::is_internal_path(rel) || !Self::is_note_path(&clean) {
+        if Self::is_internal_path(rel) || self.is_protected(&clean) || !Self::is_note_path(&clean) {
             return Err(Error::not_found(format!("note not found: {rel}")));
         }
         self.root
@@ -379,6 +479,8 @@ impl Vault {
     /// as it is between a transaction's backup and its write.
     pub(crate) fn write_resolved(&self, rel: &str, bytes: &[u8]) -> Result<()> {
         let clean = rel;
+        // By link only: the vault's own journal is written through here.
+        self.refuse_link_into_protected(clean)?;
         let clean_path = Path::new(clean);
         let name = clean_path
             .file_name()
@@ -497,6 +599,7 @@ impl Vault {
             ));
         }
         let clean = self.resolve_rel(rel)?;
+        self.refuse_link_into_protected(&clean)?;
         if !overwrite && self.root.symlink_metadata(&clean).is_ok() {
             return Err(Error::conflict(format!("note already exists: {rel}")));
         }
@@ -966,6 +1069,107 @@ mod tests {
         assert_eq!(e.code, Code::Traversal);
         let e = vault.read_note(".git/HEAD").unwrap_err();
         assert_eq!(e.code, Code::NotFound);
+    }
+
+    #[test]
+    fn symlinks_into_protected_dirs_are_refused() {
+        #[cfg(unix)]
+        use std::os::unix::fs::{symlink as link_dir, symlink as link_file};
+        #[cfg(windows)]
+        use std::os::windows::fs::{symlink_dir as link_dir, symlink_file as link_file};
+
+        let (vdir, vault) = temp_vault();
+        let root = vdir.path();
+        for dir in [".git", ".editant", "plain", "sub"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+            std::fs::write(root.join(dir).join("n.md"), b"x").unwrap();
+        }
+        link_dir("plain", root.join("toplain")).unwrap();
+        link_dir(".git", root.join("togit")).unwrap();
+        link_dir(".editant", root.join("tostate")).unwrap();
+        link_dir("togit", root.join("chain")).unwrap();
+        link_dir(".GIT", root.join("upper")).unwrap();
+        link_dir(".", root.join("here")).unwrap();
+        link_dir("..", root.join("sub").join("up")).unwrap();
+        link_dir(".git/new", root.join("dangling")).unwrap();
+        link_file(".git/n.md", root.join("file.md")).unwrap();
+
+        // Control: a link to an ordinary directory works.
+        assert_eq!(vault.read_note("toplain/n.md").unwrap(), "x");
+        vault.create_note("toplain/c.md", b"x", false).unwrap();
+        assert!(vault.is_dir("toplain").unwrap());
+
+        for path in [
+            "togit/n.md",
+            "tostate/n.md",
+            "chain/n.md",
+            "upper/n.md",
+            "here/.git/n.md",
+            "here/togit/n.md",
+            "sub/up/.git/n.md",
+            "dangling/n.md",
+            "file.md",
+        ] {
+            let read = vault.read_note(path).unwrap_err();
+            assert_eq!(read.code, Code::NotFound, "{path}");
+            for e in [
+                vault.create_note(path, b"y", true).unwrap_err(),
+                vault.write_atomic(path, b"y").unwrap_err(),
+                vault
+                    .commit_batch(&[crate::Op::Delete { path: path.into() }])
+                    .unwrap_err(),
+                vault
+                    .commit_batch(&[crate::Op::Move {
+                        from: "sub/n.md".into(),
+                        to: path.into(),
+                    }])
+                    .unwrap_err(),
+                vault
+                    .commit_batch(&[crate::Op::Move {
+                        from: path.into(),
+                        to: "out.md".into(),
+                    }])
+                    .unwrap_err(),
+            ] {
+                assert_eq!(e.code, Code::Traversal, "{path}: {e}");
+            }
+            assert!(!vault.exists(path).unwrap(), "{path}");
+        }
+        for dir in ["togit", "tostate", "chain"] {
+            assert!(!vault.is_dir(dir).unwrap(), "{dir}");
+            assert!(
+                vault
+                    .list_entries(dir, true, None, true)
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+        assert!(!vault.remove_empty_dir("togit/n.md"));
+        for dir in [".git", ".editant"] {
+            assert_eq!(std::fs::read(root.join(dir).join("n.md")).unwrap(), b"x");
+        }
+        assert!(!root.join(".git/new").exists());
+    }
+
+    #[test]
+    fn the_target_of_a_linked_git_dir_is_protected_too() {
+        #[cfg(unix)]
+        use std::os::unix::fs::symlink as link_dir;
+        #[cfg(windows)]
+        use std::os::windows::fs::symlink_dir as link_dir;
+
+        let (vdir, vault) = temp_vault();
+        std::fs::create_dir_all(vdir.path().join("meta")).unwrap();
+        std::fs::write(vdir.path().join("meta/n.md"), b"x").unwrap();
+        link_dir("meta", vdir.path().join(".git")).unwrap();
+
+        assert_eq!(
+            vault.read_note("meta/n.md").unwrap_err().code,
+            Code::NotFound
+        );
+        let e = vault.create_note("meta/c.md", b"x", false).unwrap_err();
+        assert_eq!(e.code, Code::Traversal);
+        assert!(vault.list_entries("", true, None, true).unwrap().is_empty());
     }
 
     // --- cross-process lock --------------------------------------------------

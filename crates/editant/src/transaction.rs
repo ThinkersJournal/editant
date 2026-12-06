@@ -186,6 +186,18 @@ impl Vault {
                 })
             })
             .collect::<Result<_>>()?;
+        // The spelling check above cannot see where a symlink leads.
+        for op in &ops {
+            match op {
+                Op::Write { path, .. } | Op::Delete { path } => {
+                    self.refuse_link_into_protected(strip_slash(path))?;
+                }
+                Op::Move { from, to } => {
+                    self.refuse_link_into_protected(strip_slash(from))?;
+                    self.refuse_link_into_protected(strip_slash(to))?;
+                }
+            }
+        }
         let ops = &ops[..];
 
         // Cross-process exclusion (ADR-0016): a cooperating external tool
