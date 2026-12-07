@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-07 (allocated by pm-assist)
+
+- Docs only: SPEC step 1 D7 status now reflects the md-mcp fork (#5).
+
 ## 0.2.0 - 2026-12-06 (allocated by pm-assist; **Breaking**)
 
 - **Breaking:** minimum Rust version raised from 1.95 to 1.100; toolchain pinned to 1.100.1.
