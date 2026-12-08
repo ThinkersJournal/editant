@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 - 2026-12-08 (allocated by pm-assist)
 
 - `serde_json` 1.0.157 in the lockfile (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
 
