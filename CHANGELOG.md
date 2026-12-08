@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-08 (allocated by pm-assist)
+
+- `serde_json` 1.0.157 in the lockfile (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
+
 ## 0.2.1 - 2026-12-07 (allocated by pm-assist)
 
 - Docs only: SPEC step 1 D7 status now reflects the md-mcp fork (#5).
