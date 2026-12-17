@@ -59,6 +59,25 @@ fn line_diff(before: &str, after: &str) -> String {
     out
 }
 
+/// Put back the line endings and BOM that `normalize_newlines` removed, so that a write changes only the
+/// edited text. A note whose every line break is CRLF gets CRLF back; a note with a BOM keeps it. A note with
+/// mixed or lone-CR breaks has no single ending to restore and stays LF.
+fn restore_eol(source: &str, text: String) -> String {
+    let (bom, body) = match source.strip_prefix('\u{feff}') {
+        Some(rest) => ("\u{feff}", rest),
+        None => ("", source),
+    };
+    let crlf = body.matches("\r\n").count();
+    let uniform_crlf =
+        crlf > 0 && body.matches('\n').count() == crlf && body.matches('\r').count() == crlf;
+    let text = if uniform_crlf {
+        text.replace('\n', "\r\n")
+    } else {
+        text
+    };
+    format!("{bom}{text}")
+}
+
 /// Compute the result of `edits` on `source` without writing, bound to `path` and to these bytes.
 ///
 /// # Errors
@@ -90,7 +109,7 @@ pub fn apply(path: &str, source: &str, edits: &[Edit], token: &str) -> Result<St
     let original = normalize_newlines(source);
     let replacement = patch_sections(&original, edits).map_err(|_| stale())?;
     if token_for(path, &original, &replacement) == token {
-        Ok(replacement)
+        Ok(restore_eol(source, replacement))
     } else {
         Err(stale())
     }
@@ -175,7 +194,7 @@ pub fn apply_with_ledger(
     let update =
         crate::ledger_write::propose(path, &replacement, ledger_text).map_err(|_| stale())?;
     if ledger_token(path, &original, &replacement, ledger_text, &update.ledger) == token {
-        Ok((replacement, update.ledger))
+        Ok((restore_eol(source, replacement), update.ledger))
     } else {
         Err(stale())
     }

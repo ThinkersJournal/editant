@@ -591,6 +591,7 @@ mod tests {
 
     // --- symlink escape (cap-std kernel jail) -------------------------------
 
+    #[cfg(unix)]
     #[test]
     fn read_through_symlinked_dir_to_outside_is_refused() {
         let outside = tempfile::tempdir().unwrap();
@@ -606,6 +607,7 @@ mod tests {
         assert_ne!(got.ok(), Some("TOP SECRET".to_string()));
     }
 
+    #[cfg(unix)]
     #[test]
     fn read_through_symlinked_file_to_outside_is_refused() {
         let outside = tempfile::tempdir().unwrap();
@@ -649,6 +651,7 @@ mod tests {
         assert_eq!(vault.read_note("a.md").unwrap(), "second");
     }
 
+    #[cfg(unix)]
     #[test]
     fn written_file_is_readable_and_writable() {
         use std::os::unix::fs::PermissionsExt;
@@ -871,6 +874,7 @@ mod tests {
         assert!(other.try_lock().is_ok(), "lock must be released on drop");
     }
 
+    #[cfg(unix)]
     #[test]
     fn create_refuses_dangling_symlink_target() {
         let (vdir, vault) = temp_vault();

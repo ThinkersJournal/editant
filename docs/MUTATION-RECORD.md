@@ -81,7 +81,8 @@ runs recovery before anything else.
 
 `preview`, `apply` and the ledger variants first LF-normalise the note (`normalize_newlines`), then patch and hash.
 So a CRLF note and the same note with LF give **the same token and the same result**, and `apply` writes the
-LF-normalised note: a CRLF note becomes LF when edited, exactly as `edit_sections` already does (`patch_sections`
-normalises). The ledger text is **not** normalised for the token: the ledger is always written LF, and a ledger file
+LF-normalised note. The ledger text is **not** normalised for the token: the ledger is always written LF, and a ledger file
 someone re-saved with CRLF is stale against a token taken on the LF one (the safe direction). Tested by
 `crlf_and_lf_sources_share_a_token_and_a_result` (killed by the "hashes raw bytes" mutant above).
+
+Update: `apply` now restores CRLF (and a BOM) on the result when the note was uniformly CRLF, so bytes outside the edit are identical (`bytes_outside_the_edit_are_identical_on_a_crlf_note_with_a_bom`); a note with mixed endings has no single ending and is written LF (`a_note_with_mixed_endings_is_written_as_lf`). `edit_sections` and the other tools still write LF.
