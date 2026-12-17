@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.4 - 2026-12-17 (allocated by pm-assist; dependency update, no API change; not breaking)
 
 - Dependencies to latest: rmcp 3.15, serde-saphyr 3.1 (major line of the YAML crate; no EditAnt API change), lockfile refreshed (tokio, tracing, memchr, getrandom and others).
 - CI: `portfolio` workflow repinned to CodeRipper v0.52.4 (2cd65692).
