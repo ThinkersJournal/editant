@@ -18,13 +18,11 @@ Run on Linux, `editant-core` at the commit that added the test file. The other 3
 
 ## Why the surviving `preview` mutant changes no behaviour
 
-In `apply`, `patch_sections(..)` failing normally returns `STALE` at once. The mutant turns that failure into an
-empty `String` and carries on to `token_for(path, original, "")`. A token made by `preview` always hashes a
-**non-empty** result: `preview` returns `Ok` only when `patch_sections` returned `Ok`, and every `Ok` result of
-`patch_sections` on these inputs is a note body that `token_for` length-prefixes (an empty result hashes as eight
-zero length bytes, which a preview of a non-empty note never produced). So the comparison fails and `apply` returns the
-same `STALE`. The one input where this would differ is a preview whose real result was the empty string; the token
-for that is `token_for(path, original, "")`, and the mutant would then return `Ok("")`, which is exactly the
-previewed bytes (empty), so it still never returns bytes other than the previewed ones. No test distinguishes the
-two, and none needs to: the stop condition holds either way. A direct test (delete the only section of a note, preview,
-then apply after the heading vanishes) would pin the code path if a reviewer wants it.
+In `apply`, a failing `patch_sections(..)` normally returns `STALE` at once. The mutant turns the failure into an empty
+`String` and carries on to compare `token_for(path, original, "")` with the token. `patch_sections` is deterministic,
+and the token binds the hash of the original bytes. A token from `preview` exists only for bytes on which
+`patch_sections` succeeded. So when it fails now, the current bytes differ from the previewed bytes, the hash over
+`original` differs, and the comparison fails: `STALE`, the same result. The only way to reach `Ok("")` would be a token
+whose previewed result was empty **and** whose original bytes are unchanged, but on unchanged bytes `patch_sections`
+would not have failed. The mutant is unreachable, not merely untested. The stop condition (never return bytes other
+than the previewed ones) holds with or without the early return.
