@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.5 - 2026-12-17 (allocated by pm-assist; additive library API, not breaking)
 
 - `editant-core::preview`: token-bound `preview` / `apply` for section edits (ADR-0031), and a `STALE` error code. Library only; no MCP tool exposes it yet.
 - README trial (built and run over stdio): corrected `--read-only` (it needs a value: `--read-only 1`) and said where the binary is.
