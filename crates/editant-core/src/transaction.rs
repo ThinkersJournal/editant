@@ -96,6 +96,7 @@ impl Vault {
             }
             if let Op::Write { path, .. } = op
                 && !Self::is_note_path(path)
+                && path != crate::ledger_write::LEDGER_PATH
             {
                 return Err(Error::new(
                     Code::Suffix,
@@ -165,6 +166,17 @@ impl Vault {
         // holding the same flock never observes a mid-batch tree.
         let _flock = self.exclusive_lock()?;
 
+        self.commit_locked(ops, None)
+    }
+
+    /// The commit body; the caller holds the exclusive lock. `crash_after: Some(k)` returns an error just before
+    /// op `k` runs, leaving the journal and backups exactly as a process crash would (recovery at the next open
+    /// rolls the batch back). Production callers pass `None`; the parameter exists so the crash path is tested.
+    pub(crate) fn commit_locked(
+        &self,
+        ops: &[Op],
+        crash_after: Option<usize>,
+    ) -> Result<CommitReceipt> {
         let batch_id = new_batch_id();
         let journal_path = format!("{JOURNAL_DIR}/{batch_id}.json");
         let mut journal = Journal {
@@ -176,6 +188,9 @@ impl Vault {
 
         let mut outcomes = Vec::with_capacity(ops.len());
         for (k, op) in ops.iter().enumerate() {
+            if crash_after == Some(k) {
+                return Err(Error::io("simulated crash"));
+            }
             match self.apply_op(&batch_id, k, op, &mut journal, &journal_path) {
                 Ok(outcome) => outcomes.push(outcome),
                 Err(e) => {
@@ -189,11 +204,19 @@ impl Vault {
             }
         }
 
+        if crash_after == Some(ops.len()) {
+            return Err(Error::io("simulated crash"));
+        }
+
         // The commit point: flip the durable flag. If even that write fails, the
         // batch is uncommitted, so roll it back rather than leaving it applied.
         journal.committed = true;
         match self.write_journal(&journal_path, &journal) {
             Ok(()) => {
+                if crash_after == Some(ops.len() + 1) {
+                    // Crash after the commit flag, before the journal is cleared.
+                    return Err(Error::io("simulated crash"));
+                }
                 self.cleanup(&batch_id, &journal_path);
                 Ok(CommitReceipt { batch_id, outcomes })
             }
@@ -204,6 +227,56 @@ impl Vault {
                 Err(e)
             }
         }
+    }
+
+    /// Apply a previewed edit to note `path` **and** its AnalysAnt ledger as one transaction (ADR-0031, SPEC-STEP1
+    /// 1.9). Under the exclusive lock it reads the note and the ledger as they are now and applies the edit only if
+    /// `token` (from [`crate::preview::preview_with_ledger`]) still matches both; so the bytes written are exactly
+    /// the previewed bytes. The note and `.analysant/ledger.jsonl` land together or not at all.
+    ///
+    /// # Errors
+    /// [`Code::Stale`] when the note, the ledger or the edit changed since the preview; otherwise the usual
+    /// transaction and vault errors (nothing is left changed).
+    pub fn apply_with_ledger(
+        &self,
+        path: &str,
+        edits: &[crate::patch::Edit],
+        token: &str,
+    ) -> Result<CommitReceipt> {
+        self.apply_with_ledger_inner(path, edits, token, None)
+    }
+
+    pub(crate) fn apply_with_ledger_inner(
+        &self,
+        path: &str,
+        edits: &[crate::patch::Edit],
+        token: &str,
+        crash_after: Option<usize>,
+    ) -> Result<CommitReceipt> {
+        self.ensure_writable()?;
+        let note = Self::validate_note_rel(path)?;
+        let note = self.resolve_rel(&note)?;
+        let _flock = self.exclusive_lock()?;
+        let source = self.read_note(&note)?;
+        let ledger_path = crate::ledger_write::LEDGER_PATH;
+        let ledger = match self.dir().read_to_string(ledger_path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(Error::io(format!("read {ledger_path}: {e}"))),
+        };
+        let (new_note, new_ledger) =
+            crate::preview::apply_with_ledger(&note, &source, edits, &ledger, token)?;
+        let ops = [
+            Op::Write {
+                path: note,
+                content: new_note.into_bytes(),
+            },
+            Op::Write {
+                path: ledger_path.to_string(),
+                content: new_ledger.into_bytes(),
+            },
+        ];
+        self.commit_locked(&ops, crash_after)
     }
 
     /// Whether a transaction journal is waiting for recovery.
@@ -778,5 +851,211 @@ mod tests {
         let vault = Vault::open(dir.path()).unwrap();
         assert_eq!(vault.read_note("kept.md").unwrap(), "survivor");
         assert!(!dir.path().join(".editant/journal/done.json").exists());
+    }
+
+    // --- note + AnalysAnt ledger as one transaction (ADR-0031, SPEC-STEP1 1.9) -------------------------
+
+    mod with_ledger {
+        use super::*;
+        use crate::patch::{Edit, Operation};
+        use crate::preview::preview_with_ledger;
+        use crate::section::Scope;
+
+        const S1: &str = "The service reads every note from the vault directory before it starts answering any request.";
+        const S1B: &str = "The service reads every note from the vault directory before it starts answering any client request.";
+        const S2: &str =
+            "Backups are written to a separate disk once every night by the scheduler.";
+
+        fn note(a: &str) -> String {
+            format!("# Notes\n\n## Run\n\n- {a}\n- {S2}\n")
+        }
+
+        fn edit() -> [Edit; 1] {
+            [Edit {
+                heading_path: vec!["Run".into()],
+                operation: Some(Operation::Replace),
+                scope: Scope::Body,
+                content: Some(format!("- {S1B}\n- {S2}\n")),
+                ..Edit::default()
+            }]
+        }
+
+        /// A vault holding `n.md`, plus the token for the edit above (no ledger yet).
+        fn setup() -> (tempfile::TempDir, Vault, String) {
+            let (dir, vault) = temp_vault();
+            std::fs::write(dir.path().join("n.md"), note(S1)).unwrap();
+            let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
+            (dir, vault, p.token)
+        }
+
+        fn ledger_file(dir: &std::path::Path) -> Option<String> {
+            std::fs::read_to_string(dir.join(".analysant/ledger.jsonl")).ok()
+        }
+
+        fn journal_pending(dir: &std::path::Path) -> bool {
+            std::fs::read_dir(dir.join(".editant/journal"))
+                .map(|r| {
+                    r.flatten()
+                        .any(|e| e.file_name().to_string_lossy().ends_with(".json"))
+                })
+                .unwrap_or(false)
+        }
+
+        #[test]
+        fn note_and_ledger_land_together_exactly_as_previewed() {
+            let (dir, vault, token) = setup();
+            let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
+            vault.apply_with_ledger("n.md", &edit(), &token).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                p.preview.replacement
+            );
+            assert_eq!(ledger_file(dir.path()).unwrap(), p.ledger_replacement);
+            assert!(!journal_pending(dir.path()));
+        }
+
+        #[test]
+        fn a_note_changed_after_the_preview_is_stale_and_nothing_is_written() {
+            let (dir, vault, token) = setup();
+            let changed = format!("{}\nOne more line.\n", note(S1));
+            std::fs::write(dir.path().join("n.md"), &changed).unwrap();
+            let err = vault
+                .apply_with_ledger("n.md", &edit(), &token)
+                .unwrap_err();
+            assert_eq!(err.code, Code::Stale);
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                changed
+            );
+            assert!(ledger_file(dir.path()).is_none());
+        }
+
+        #[test]
+        fn a_ledger_changed_after_the_preview_is_stale() {
+            let (dir, vault, token) = setup();
+            // A valid but different ledger appears (another tool wrote it) between preview and apply.
+            let other = crate::ledger_write::propose(
+                "n.md",
+                &note("Another quite different claim about something unrelated here."),
+                "",
+            )
+            .unwrap()
+            .ledger;
+            std::fs::create_dir_all(dir.path().join(".analysant")).unwrap();
+            std::fs::write(dir.path().join(".analysant/ledger.jsonl"), &other).unwrap();
+            let err = vault
+                .apply_with_ledger("n.md", &edit(), &token)
+                .unwrap_err();
+            assert_eq!(err.code, Code::Stale);
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                note(S1)
+            );
+            assert_eq!(ledger_file(dir.path()).unwrap(), other);
+        }
+
+        /// The second write fails (a regular file squats where `.analysant/` must be): the first write is
+        /// rolled back. State left: both files exactly as before, no pending journal.
+        #[test]
+        fn a_failing_ledger_write_rolls_the_note_back() {
+            let (dir, vault, token) = setup();
+            std::fs::write(dir.path().join(".analysant"), b"in the way").unwrap();
+            assert!(vault.apply_with_ledger("n.md", &edit(), &token).is_err());
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                note(S1)
+            );
+            assert_eq!(
+                std::fs::read(dir.path().join(".analysant")).unwrap(),
+                b"in the way"
+            );
+            assert!(!journal_pending(dir.path()));
+        }
+
+        /// A crash after the first write and before the second. State left on disk at the crash: the NEW note,
+        /// no ledger, and a pending journal. The next `Vault::open` recovers: note back to the OLD bytes, still
+        /// no ledger, journal gone. The previewed note is never left without its ledger.
+        #[test]
+        fn a_crash_between_the_two_writes_is_rolled_back_at_the_next_open() {
+            let (dir, vault, token) = setup();
+            let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
+            let err = vault
+                .apply_with_ledger_inner("n.md", &edit(), &token, Some(1))
+                .unwrap_err();
+            assert_eq!(err.code, Code::Io);
+            // At the crash: new note present, ledger absent, journal pending.
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                p.preview.replacement
+            );
+            assert!(ledger_file(dir.path()).is_none());
+            assert!(journal_pending(dir.path()));
+            drop(vault);
+            // Recovery.
+            let _reopened = Vault::open(dir.path()).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                note(S1)
+            );
+            assert!(ledger_file(dir.path()).is_none());
+            assert!(!journal_pending(dir.path()));
+        }
+
+        /// A crash after BOTH writes but before the commit flag: recovery restores both.
+        #[test]
+        fn a_crash_after_both_writes_before_commit_restores_both() {
+            let (dir, vault, token) = setup();
+            let before_ledger = {
+                // first apply to give the ledger an existing version to restore
+                vault.apply_with_ledger("n.md", &edit(), &token).unwrap();
+                ledger_file(dir.path()).unwrap()
+            };
+            let note_now = std::fs::read_to_string(dir.path().join("n.md")).unwrap();
+            let edit2 = [Edit {
+                heading_path: vec!["Run".into()],
+                operation: Some(Operation::Replace),
+                scope: Scope::Body,
+                content: Some(format!(
+                    "- {S1B}\n- {S2}\n- A third claim about checkpoints being taken hourly.\n"
+                )),
+                ..Edit::default()
+            }];
+            let p2 = preview_with_ledger("n.md", &note_now, &edit2, &before_ledger).unwrap();
+            let err = vault
+                .apply_with_ledger_inner("n.md", &edit2, &p2.token, Some(2))
+                .unwrap_err();
+            assert_eq!(err.code, Code::Io);
+            drop(vault);
+            let _reopened = Vault::open(dir.path()).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                note_now
+            );
+            assert_eq!(ledger_file(dir.path()).unwrap(), before_ledger);
+        }
+
+        /// A crash AFTER the commit flag but before the journal is cleared: the pair is committed, so the next
+        /// open only clears the leftovers. It must not roll the committed note and ledger back.
+        #[test]
+        fn a_crash_after_the_commit_flag_keeps_the_committed_pair() {
+            let (dir, vault, token) = setup();
+            let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
+            let err = vault
+                .apply_with_ledger_inner("n.md", &edit(), &token, Some(3))
+                .unwrap_err();
+            assert_eq!(err.code, Code::Io);
+            assert!(
+                journal_pending(dir.path()),
+                "journal left behind by the crash"
+            );
+            drop(vault);
+            let _reopened = Vault::open(dir.path()).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                p.preview.replacement
+            );
+            assert_eq!(ledger_file(dir.path()).unwrap(), p.ledger_replacement);
+            assert!(!journal_pending(dir.path()));
+        }
     }
 }

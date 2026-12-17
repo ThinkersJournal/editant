@@ -12,6 +12,15 @@ against a break proves less than one that did. No `cargo-mutants` run exists; th
 | 2026-12-17 | same | original bytes left out of the token | 1 failed |
 | 2026-12-17 | same | replacement bytes left out of the token | 1 failed |
 | 2026-12-17 | same | an unresolvable edit swallowed (`unwrap_or_default`) | **survived; no behaviour change, argued below** |
+| 2026-12-17 | `crates/editant-core/tests/ledger_write.rs` | new ledger events dropped from the merge | 5 failed |
+| 2026-12-17 | same | ambiguity refusal removed | 1 failed |
+| 2026-12-17 | same | `apply_with_ledger` token comparison removed | 1 failed |
+| 2026-12-17 | same | unparsable ledger swallowed (`unwrap_or_default`) | 1 failed |
+| 2026-12-17 | same | similarity threshold set to 0 | 1 failed (after adding `an_unrelated_rewrite_is_gone_plus_minted_never_a_revision`; it survived before) |
+| 2026-12-17 | same | note-before left out of `ledger_token` | 1 failed (`a_different_note_that_yields_the_same_result_is_still_stale`, added for this; survived before) |
+| 2026-12-17 | same | ledger-before left out of `ledger_token` | 1 failed (`a_different_ledger_text_that_yields_the_same_result_is_still_stale`, added for this) |
+| 2026-12-17 | same | ledger-after left out of `ledger_token` | **survived; cannot be killed, argued below** |
+| 2026-12-17 | `transaction::tests::with_ledger` (`crates/editant-core/src/transaction.rs`) | simulated failure/crash between and after the two writes | see "Crash states" below |
 | 2026-12-17 | `set_property_preserves_other_lines` (same file) | none tried | **unproven** |
 
 Run on Linux, `editant-core` at the commit that added the test file. The other 345 tests were not sabotaged.
@@ -26,3 +35,34 @@ and the token binds the hash of the original bytes. A token from `preview` exist
 whose previewed result was empty **and** whose original bytes are unchanged, but on unchanged bytes `patch_sections`
 would not have failed. The mutant is unreachable, not merely untested. The stop condition (never return bytes other
 than the previewed ones) holds with or without the early return.
+
+## Why leaving ledger-after out of the ledger token cannot change the written bytes
+
+The code path: `apply_with_ledger` computes `update = propose(path, &replacement, ledger_text)` and then compares
+`ledger_token(path, original, replacement, ledger_text, &update.ledger)` with the token. `update.ledger` is returned
+to the caller only when that comparison succeeds, and it is a pure, deterministic function of `(path, replacement,
+ledger_text)`. All three of those inputs are already in the token (`path`, `after` = `replacement`, `lbefore` =
+`ledger_text`). So two calls that agree on the other four token parts have the same `update.ledger`; leaving it out
+cannot make the comparison succeed in a case where it would otherwise fail, and the returned ledger bytes are
+whatever `propose` gives for inputs the token already pins. The only way to make it matter is a non-deterministic
+`propose`, which the whole-suite determinism tests (`an_unchanged_note_appends_nothing`, the preview/apply equality
+checks) would expose. It stays in the token as a cheap integrity check of `propose` itself, not because a test needs it.
+
+(The earlier "before" survivors were killed, not argued: the two `..._still_stale` tests fail when the note-before or
+ledger-before part is dropped, because they give `apply` a different note or ledger that yields the same result and
+expect `STALE`. That is a policy, not a necessity: any byte difference since the preview refuses.)
+
+## Crash states (note + ledger transaction)
+
+All run on Linux (`transaction.rs` unit tests do not compile on Windows on `main`).
+
+| Situation | State left on disk | After the next `Vault::open` |
+|---|---|---|
+| ledger write fails (a file squats at `.analysant`) | note and ledger exactly as before, no journal | n/a (already rolled back at the failure) |
+| crash after the note write, before the ledger write | **new note, no ledger, journal pending** | note back to the old bytes, still no ledger, journal gone |
+| crash after both writes, before the commit flag | new note and new ledger, journal pending | both restored to their previous bytes, journal gone |
+| crash after the commit flag, before the journal is cleared | new note and new ledger, journal pending **marked committed** | recovery only clears the leftovers; the committed pair stays (`a_crash_after_the_commit_flag_keeps_the_committed_pair`) |
+| note or ledger changed after the preview | nothing written; `STALE` | n/a |
+
+So the one half-written state (new note without its ledger) exists only between the crash and the next open, which
+runs recovery before anything else.

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.5"
+version = "0.2.6"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
@@ -12,6 +12,10 @@ authors = ["Luke Lee"]
 [workspace.dependencies]
 # Internal
 editant-core = { path = "crates/editant-core" }
+
+# AnalysAnt ledger writer (SPEC-STEP1 1.9). Exact pin: only content_id/UnitKind/UnitId are the stable surface; the writer flow
+# may change in any 0.n minor, so re-confirm per minor.
+analysant-core = "=0.3.4"
 
 # MCP server. stdio (transport-io) + Streamable HTTP (transport-streamable-http-server,
 # served via axum). See ADR-0002 (original transport choice) and ADR-0013 (HTTP).
