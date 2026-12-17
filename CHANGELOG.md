@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs and tests only: README, tool descriptions and ADR-0031 say that without a `.analysant/` directory no ledger is kept and claim ids are not tracked across edits; ROADMAP records that who creates `.analysant/` is open; more tests (one-note rule) and a mutation run on the MCP tools and transaction recovery (`docs/MUTATION-RECORD.md`, incl. line-ending behaviour).
+
 ## 0.2.7 - 2026-12-17 (allocated by pm-assist; additive MCP tools, not breaking)
 
 - `Vault::apply_with_ledger` (0.2.6, library, nothing published) is renamed `Vault::apply_sections` and keeps the ledger only in a vault with a `.analysant/` directory; `Vault::preview_sections` added.
