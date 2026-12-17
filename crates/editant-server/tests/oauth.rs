@@ -191,7 +191,7 @@ async fn full_oauth_flow_then_mcp_call() {
         .expect("oauth-token handshake");
     assert_eq!(
         mcp.list_all_tools().await.expect("list tools").len(),
-        13,
+        15,
         "a guarded server has a bearer to delegate, so provision_transfer is offered"
     );
 

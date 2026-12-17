@@ -469,12 +469,14 @@ mod tests {
             "read_notes",
             "read_outlines",
             "read_sections",
+            "preview_sections",
         ];
         // provision_transfer adds to the token store rather than the vault, but
         // the classification is the same shape: it creates, and destroys nothing.
         let additive = ["create_notes", "append_notes"];
         let destructive = [
             "edit_sections",
+            "apply_sections",
             "edit_properties",
             "replace_text",
             "delete_notes",

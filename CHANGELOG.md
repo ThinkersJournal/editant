@@ -1,8 +1,13 @@
 # Changelog
 
+## 0.2.7 - 2026-12-17 (allocated by pm-assist; additive MCP tools, not breaking)
+
+- `Vault::apply_with_ledger` (0.2.6, library, nothing published) is renamed `Vault::apply_sections` and keeps the ledger only in a vault with a `.analysant/` directory; `Vault::preview_sections` added.
+- MCP tools `preview_sections` and `apply_sections` (apply refuses with STALE unless the note, ledger, edit and path are exactly as previewed; the ledger is maintained only in a vault that has a `.analysant/` directory). New dependency `analysant-core` pinned `=0.3.4`. Similarity threshold 400 permille (AnalysAnt's stated default); ambiguous claim matches refuse the edit.
+
 ## 0.2.6 - 2026-12-17 (allocated by pm-assist; additive library API, not breaking)
 
-- `editant-core::ledger_write` and `preview::{preview_with_ledger, apply_with_ledger}`: the AnalysAnt ledger events a note edit implies, bound with the note into one token, and `Vault::apply_with_ledger`, which writes the note and `.analysant/ledger.jsonl` as one transaction (library only; no MCP tool yet). New dependency `analysant-core` pinned `=0.3.4`. Similarity threshold 400 permille (AnalysAnt's stated default); ambiguous claim matches refuse the edit.
+- `editant-core::ledger_write` and `preview::{preview_with_ledger, apply_with_ledger}`: the AnalysAnt ledger events a note edit implies, bound with the note into one token, and `Vault::apply_with_ledger`, which writes the note and `.analysant/ledger.jsonl` as one transaction  (library only; no MCP tool yet).
 
 ## 0.2.5 - 2026-12-17 (allocated by pm-assist; additive library API, not breaking)
 

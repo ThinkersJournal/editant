@@ -58,7 +58,7 @@ All run on Linux (`transaction.rs` unit tests do not compile on Windows on `main
 
 | Situation | State left on disk | After the next `Vault::open` |
 |---|---|---|
-| ledger write fails (a file squats at `.analysant`) | note and ledger exactly as before, no journal | n/a (already rolled back at the failure) |
+| ledger path unreadable (a directory squats there) | note and ledger exactly as before, no journal | n/a (refused before any write; a second-write failure after a first success is the engine rollback, covered by `a_failing_op_rolls_back_earlier_ops`) |
 | crash after the note write, before the ledger write | **new note, no ledger, journal pending** | note back to the old bytes, still no ledger, journal gone |
 | crash after both writes, before the commit flag | new note and new ledger, journal pending | both restored to their previous bytes, journal gone |
 | crash after the commit flag, before the journal is cleared | new note and new ledger, journal pending **marked committed** | recovery only clears the leftovers; the committed pair stays (`a_crash_after_the_commit_flag_keeps_the_committed_pair`) |

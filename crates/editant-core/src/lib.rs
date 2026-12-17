@@ -31,5 +31,5 @@ pub use path::{join_segments, split_rel};
 pub use relink::{MoveMap, resolve_dest, rewrite_body};
 pub use replace::{Hit, Replacement, replace_text};
 pub use section::Scope;
-pub use transaction::{CommitReceipt, Op, OpOutcome};
+pub use transaction::{CommitReceipt, Op, OpOutcome, PreviewFailure, VaultPreview};
 pub use vault::{Vault, VaultLock};

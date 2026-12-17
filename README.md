@@ -39,7 +39,7 @@ Example MCP client entry (stdio):
 Read: `read_notes`, `read_outlines`, `read_sections`, `list_notes`, `search_notes`.
 Write: `create_notes`, `append_notes`, `edit_sections` (replace, append, delete, insert, rename, move by heading path,
 with an optional `expected_hash` from `read_sections` to detect a concurrent change), `replace_text`,
-`edit_properties`, `move_notes`, `delete_notes`. `sync_vault` appears only when git sync is enabled (`MD_GIT_SYNC`).
+`preview_sections` + `apply_sections` (preview an edit to one note, then apply exactly what was previewed or get `STALE`; in a vault with a `.analysant/` directory the AnalysAnt ledger is updated with the note, as one transaction), `edit_properties`, `move_notes`, `delete_notes`. `sync_vault` appears only when git sync is enabled (`MD_GIT_SYNC`).
 `edit_sections`, `replace_text`, `edit_properties`, `move_notes` and `delete_notes` are all-or-nothing: one rejected item
 rejects the batch and nothing is written. The full contract is in [docs/tool_spec.md](docs/tool_spec.md) (written in
 Korean upstream).
