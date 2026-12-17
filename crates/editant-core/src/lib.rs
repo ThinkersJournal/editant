@@ -14,6 +14,7 @@ pub mod links;
 pub mod listing;
 pub mod patch;
 pub mod path;
+pub mod preview;
 pub mod relink;
 pub mod replace;
 pub mod section;

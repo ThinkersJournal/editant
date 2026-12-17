@@ -16,6 +16,7 @@ cargo build --release   # target/release/editant-server
 ## Usage
 
 ```sh
+# after `cargo build --release` the binary is target/release/editant-server; the commands below assume it is on PATH
 # stdio (for a local MCP client); logs go to stderr
 editant-server --stdio --vault /path/to/vault
 
@@ -23,7 +24,7 @@ editant-server --stdio --vault /path/to/vault
 editant-server --http --vault /path/to/vault --http-token-file /path/to/token
 ```
 
-`--vault` (or `MD_VAULT`) is required. `--read-only` (or `MD_READ_ONLY`) serves the vault with no write tools. Every
+`--vault` (or `MD_VAULT`) is required. `--read-only 1` (or `MD_READ_ONLY=1`; the flag needs a value, `--read-only` alone is an error) serves the vault with only the five read and search tools. Every
 option has an `MD_*` environment variable; `editant-server --help` lists them, and `deploy/` has a systemd unit and an
 example environment file.
 

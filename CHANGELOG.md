@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5 - 2026-12-17 (allocated by pm-assist; additive library API, not breaking)
+
+- `editant-core::preview`: token-bound `preview` / `apply` for section edits (ADR-0031), and a `STALE` error code. Library only; no MCP tool exposes it yet.
+- README trial (built and run over stdio): corrected `--read-only` (it needs a value: `--read-only 1`) and said where the binary is.
+- Docs: `UPGRADING.md`, `examples/`, `docs/MUTATION-RECORD.md`; ROADMAP updated (ledger writer blocked on board 691).
+
 ## 0.2.4 - 2026-12-17 (allocated by pm-assist; dependency update, no API change; not breaking)
 
 - Dependencies to latest: rmcp 3.15, serde-saphyr 3.1 (major line of the YAML crate; no EditAnt API change), lockfile refreshed (tokio, tracing, memchr, getrandom and others).

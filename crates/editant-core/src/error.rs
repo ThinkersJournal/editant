@@ -16,6 +16,8 @@ pub enum Code {
     Conflict,
     /// An `expected_hash` did not match the target section's current hash.
     HashMismatch,
+    /// A preview token no longer matches: the note, the edit or the path differs from what was previewed.
+    Stale,
     /// A heading path matched more than one heading and no `occurrence` was given.
     Ambiguous,
     /// Two batch items target the same or nested content.
@@ -59,6 +61,7 @@ impl Code {
             Code::NotFound => "NOT_FOUND",
             Code::Conflict => "CONFLICT",
             Code::HashMismatch => "HASH_MISMATCH",
+            Code::Stale => "STALE",
             Code::Ambiguous => "AMBIGUOUS",
             Code::Overlap => "OVERLAP",
             Code::CountMismatch => "COUNT_MISMATCH",
