@@ -7,7 +7,7 @@
 - **D2:** a preview/apply replaces the section body only; changing the heading stays `rename`.
 - **D4:** no clock expiry. The token is bound to a hash of the previewed bytes; `apply` refuses a stale token with `STALE` and says so.
 
-`editant_core::preview` (`preview` / `apply`, pure, no file I/O) implements this; `apply` returns the recomputed result only after its hash matched the token, so it cannot return bytes other than the previewed ones. The MCP tools `preview_sections` / `apply_sections` exist (single note per call; apply re-sends the edits and refuses with `STALE`); in a vault with a `.analysant/` directory they also bind and write the AnalysAnt ledger (`Vault::preview_sections` / `apply_sections`, one transaction). **Decision, mine, reversible:** a vault without `.analysant/` never gets a ledger created by an edit. This is differentiator (i) of SPEC-STEP1 section 1.2.
+`editant_core::preview` (`preview` / `apply`, pure, no file I/O) implements this; `apply` returns the recomputed result only after its hash matched the token, so it cannot return bytes other than the previewed ones. The MCP tools `preview_sections` / `apply_sections` exist (single note per call; apply re-sends the edits and refuses with `STALE`); in a vault with a `.analysant/` directory they also bind and write the AnalysAnt ledger (`Vault::preview_sections` / `apply_sections`, one transaction). **Decision, mine, reversible:** a vault without `.analysant/` never gets a ledger created by an edit (analysant lane: no veto; consequence: without the directory claim ids are not tracked across edits; who creates the directory is open). This is differentiator (i) of SPEC-STEP1 section 1.2.
 
 ## Context
 

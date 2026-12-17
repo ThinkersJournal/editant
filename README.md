@@ -37,6 +37,8 @@ Example MCP client entry (stdio):
 ### Tools
 
 Read: `read_notes`, `read_outlines`, `read_sections`, `list_notes`, `search_notes`.
+**AnalysAnt ledger.** `preview_sections` / `apply_sections` keep AnalysAnt's claim ledger (`.analysant/ledger.jsonl`) in step with the note, but only in a vault that already has a `.analysant/` directory. Without that directory no ledger is kept, so claim ids are not tracked across edits; an edit never creates `.analysant/` (who does is an open question, see ROADMAP.md).
+
 Write: `create_notes`, `append_notes`, `edit_sections` (replace, append, delete, insert, rename, move by heading path,
 with an optional `expected_hash` from `read_sections` to detect a concurrent change), `replace_text`,
 `preview_sections` + `apply_sections` (preview an edit to one note, then apply exactly what was previewed or get `STALE`; in a vault with a `.analysant/` directory the AnalysAnt ledger is updated with the note, as one transaction), `edit_properties`, `move_notes`, `delete_notes`. `sync_vault` appears only when git sync is enabled (`MD_GIT_SYNC`).
