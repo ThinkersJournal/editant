@@ -6,6 +6,7 @@
 - CI: `portfolio` workflow repinned to CodeRipper v0.52.4 (2cd65692).
 - Removed the stale `VERSION` file (read by nothing; the workspace version is in `Cargo.toml`).
 - Added `ROADMAP.md`.
+- Docs: ADR-0031, a proposal for token-bound preview/apply (not implemented; waits on SPEC D2/D4).
 - README: usage, tool list, example client entry.
 - Tests: proptest byte-preservation properties for section edits and frontmatter set/remove in `editant-core`, with a recorded sabotage check.
 
