@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Docs and tests only: README, tool descriptions and ADR-0031 say that without a `.analysant/` directory no ledger is kept and claim ids are not tracked across edits; ROADMAP records that who creates `.analysant/` is open; more tests (one-note rule) and a mutation run on the MCP tools and transaction recovery (`docs/MUTATION-RECORD.md`, incl. line-ending behaviour).
+- Docs and tests only: README (a fresh-eyes trial by a Sonnet agent given only the README; its gaps are fixed: request shapes, same edits plus token, STALE as `ok:false`), tool descriptions and ADR-0031 say that without a `.analysant/` directory no ledger is kept and claim ids are not tracked across edits; ROADMAP records that who creates `.analysant/` is open; more tests (one-note rule) and a mutation run on the MCP tools and transaction recovery (`docs/MUTATION-RECORD.md`, incl. line-ending behaviour).
 
 ## 0.2.7 - 2026-12-17 (allocated by pm-assist; additive MCP tools, not breaking)
 
