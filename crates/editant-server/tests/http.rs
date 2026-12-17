@@ -83,7 +83,7 @@ async fn http_client_lists_tools_and_calls_one() {
     let tools = client.list_all_tools().await.expect("list tools");
     assert_eq!(
         tools.len(),
-        12,
+        14,
         "an unguarded server has no bearer to delegate, so no provision_transfer"
     );
 
@@ -124,7 +124,7 @@ async fn http_requires_bearer_when_token_set() {
         StreamableHttpClientTransportConfig::with_uri(url).auth_header("s3cret"),
     );
     let client = serve_client((), authed).await.expect("authed handshake");
-    assert_eq!(client.list_all_tools().await.expect("list tools").len(), 13);
+    assert_eq!(client.list_all_tools().await.expect("list tools").len(), 15);
 
     client.cancel().await.ok();
     handle.abort();
