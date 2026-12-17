@@ -162,3 +162,50 @@ fn an_unrelated_rewrite_is_gone_plus_minted_never_a_revision() {
         "{second}"
     );
 }
+
+/// Policy: ANY difference in the note or the ledger bytes since the preview is stale, even when the edit would
+/// still produce the very same result. These two tests are what fail if the "before" parts leave the token.
+#[test]
+fn a_different_note_that_yields_the_same_result_is_still_stale() {
+    let edit_run = [replace_edit("Run", &format!("- {S1_EDITED}\n- {S2}\n"))];
+    // Same heading structure, different Run body: replacing the body gives the same result for both.
+    let src_a = note(S1, S2);
+    let src_b = note(
+        "A different first claim that the replacement will overwrite anyway today.",
+        S2,
+    );
+    let ledger = "";
+    let p = preview_with_ledger(DOC, &src_a, &edit_run, ledger).unwrap();
+    let again = preview_with_ledger(DOC, &src_b, &edit_run, ledger).unwrap();
+    assert_eq!(
+        p.preview.replacement, again.preview.replacement,
+        "premise: same result from both sources"
+    );
+    assert_eq!(
+        apply_with_ledger(DOC, &src_b, &edit_run, ledger, &p.token)
+            .unwrap_err()
+            .code,
+        Code::Stale
+    );
+}
+
+#[test]
+fn a_different_ledger_text_that_yields_the_same_result_is_still_stale() {
+    let src = note(S1, S2);
+    let ledger = propose(DOC, &src, "").unwrap().ledger;
+    let e = [replace_edit("Run", &format!("- {S1_EDITED}\n- {S2}\n"))];
+    let p = preview_with_ledger(DOC, &src, &e, &ledger).unwrap();
+    // Trailing blank lines do not parse as events, so the new ledger is byte-identical.
+    let padded = format!("{ledger}\n\n");
+    let again = preview_with_ledger(DOC, &src, &e, &padded).unwrap();
+    assert_eq!(
+        p.ledger_replacement, again.ledger_replacement,
+        "premise: same result from both ledgers"
+    );
+    assert_eq!(
+        apply_with_ledger(DOC, &src, &e, &padded, &p.token)
+            .unwrap_err()
+            .code,
+        Code::Stale
+    );
+}

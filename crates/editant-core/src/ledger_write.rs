@@ -16,10 +16,14 @@ use analysant_core::{English, Ledger, Markdown, extract_document};
 
 use crate::error::{Code, Error};
 
-/// How alike two claims must be to count as one claim edited. **Chosen high** on AnalysAnt's advice: too low
-/// attaches one claim's history to another silently; too high shows as `gone` plus a new unit, which is visible.
-/// A placeholder until AnalysAnt measures a default; changing it changes ledger output (note it in the CHANGELOG).
-pub const EDIT_SIMILARITY_PERMILLE: u32 = 900;
+/// Where the ledger lives, relative to the vault root (analysant `ledger_file::LEDGER_PATH`).
+pub const LEDGER_PATH: &str = ".analysant/ledger.jsonl";
+
+/// How alike two claims must be to count as one claim edited, as a share of 1000. **400**: AnalysAnt's stated
+/// default (`docs/PERMILLE-PILOT.md`, "Stated default"; its pilot says to err high only within 400-600, because
+/// 600 and up loses links: 700 lost 49 of 73). Answered by the analysant lane 2026-12-17. Changing it changes
+/// ledger output (note it in the CHANGELOG).
+pub const EDIT_SIMILARITY_PERMILLE: u32 = 400;
 
 /// The ledger after a note edit.
 #[derive(Clone, Debug, PartialEq, Eq)]

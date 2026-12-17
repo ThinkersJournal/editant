@@ -2,7 +2,7 @@
 
 ## 0.2.6 - 2026-12-17 (allocated by pm-assist; additive library API, not breaking)
 
-- `editant-core::ledger_write` and `preview::{preview_with_ledger, apply_with_ledger}`: the AnalysAnt ledger events a note edit implies, bound with the note into one token (library only; no MCP tool or disk write yet). New dependency `analysant-core` pinned `=0.3.4`. Similarity threshold 900 permille (placeholder); ambiguous claim matches refuse the edit.
+- `editant-core::ledger_write` and `preview::{preview_with_ledger, apply_with_ledger}`: the AnalysAnt ledger events a note edit implies, bound with the note into one token, and `Vault::apply_with_ledger`, which writes the note and `.analysant/ledger.jsonl` as one transaction (library only; no MCP tool yet). New dependency `analysant-core` pinned `=0.3.4`. Similarity threshold 400 permille (AnalysAnt's stated default); ambiguous claim matches refuse the edit.
 
 ## 0.2.5 - 2026-12-17 (allocated by pm-assist; additive library API, not breaking)
 
