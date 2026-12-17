@@ -43,6 +43,36 @@ fn assemble(bodies: &[String]) -> String {
 }
 
 proptest! {
+    /// Through `preview` + `apply`, on LF, CRLF and BOM+CRLF notes, only the edited section's bytes change:
+    /// everything before it and after it is identical to the original bytes.
+    #[test]
+    fn apply_changes_only_the_edited_section_on_lf_crlf_and_bom_notes(
+        bodies in doc_parts(), pick in 0usize..8, new in body_line(), crlf in any::<bool>(), bom in any::<bool>(),
+    ) {
+        let k = pick % bodies.len();
+        let conv = |s: &str| {
+            let t = if crlf { s.replace('\n', "\r\n") } else { s.to_string() };
+            if bom { format!("\u{feff}{t}") } else { t }
+        };
+        let source = conv(&assemble(&bodies));
+        let edit = Edit {
+            heading_path: vec![format!("s{k}")],
+            operation: Some(Operation::Replace),
+            scope: Scope::Section,
+            content: Some(format!("{new}\n")),
+            ..Edit::default()
+        };
+        let p = editant_core::preview::preview("n.md", &source, std::slice::from_ref(&edit)).unwrap();
+        let out = editant_core::preview::apply("n.md", &source, &[edit], &p.token).unwrap();
+        let prefix = conv(&assemble(&bodies[..k]));
+        let suffix = conv(&assemble_from(&bodies, k + 1)).trim_start_matches('\u{feff}').to_string();
+        prop_assert!(out.starts_with(&prefix), "prefix changed:\n{source:?}\n->\n{out:?}");
+        prop_assert!(out.ends_with(&suffix), "suffix changed:\n{source:?}\n->\n{out:?}");
+        prop_assert_eq!(out.contains('\r'), crlf);
+        if crlf { prop_assert_eq!(out.matches('\n').count(), out.matches("\r\n").count()); }
+        prop_assert_eq!(out.starts_with('\u{feff}'), bom);
+    }
+
     /// Replacing one section's body leaves every other section byte-identical.
     #[test]
     fn replace_touches_only_its_section(bodies in doc_parts(), pick in 0usize..8, new in body_line()) {

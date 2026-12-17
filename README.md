@@ -16,7 +16,7 @@ cargo build --release   # target/release/editant-server
 ## Usage
 
 ```sh
-# after `cargo build --release` the binary is target/release/editant-server; the commands below assume it is on PATH
+# `cargo build --release` produces target/release/editant-server; the commands below assume it is on PATH under that name
 # stdio (for a local MCP client); logs go to stderr
 editant-server --stdio --vault /path/to/vault
 
@@ -43,6 +43,30 @@ with an optional `expected_hash` from `read_sections` to detect a concurrent cha
 `edit_sections`, `replace_text`, `edit_properties`, `move_notes` and `delete_notes` are all-or-nothing: one rejected item
 rejects the batch and nothing is written. The full contract is in [docs/tool_spec.md](docs/tool_spec.md) (written in
 Korean upstream).
+
+### Preview, then apply
+
+`preview_sections` shows what an edit would do and returns a token; `apply_sections` writes exactly that or refuses.
+Messages are newline-delimited JSON-RPC on stdio; a note path is an array of segments (`["n.md"]`, `["notes", "a.md"]`);
+a heading path lists the headings from the top, e.g. `["Plan"]` for `## Plan` (a leading `# Title` is not needed).
+
+```json
+{"name": "preview_sections", "arguments": {"edits": [
+  {"path": ["n.md"], "heading_path": ["Plan"], "operation": "replace", "scope": "body", "content": "new text\n"}]}}
+```
+
+returns `{"ok": true, "diff": "-old text\n+new text\n", "token": "pv1-..."}` and writes nothing. Then send **the same
+`edits` plus the token**:
+
+```json
+{"name": "apply_sections", "arguments": {"token": "pv1-...", "edits": [ ...the same edits... ]}}
+```
+
+If the note, the edits or the path changed since the preview, nothing is written and the result is an ordinary tool
+result with `"ok": false` and an error `{"code": "STALE", "message": ...}` (not a protocol error, so check `ok`);
+preview again. Both tools take edits for one note per call.
+
+**AnalysAnt ledger.** `preview_sections` / `apply_sections` keep AnalysAnt's claim ledger (`.analysant/ledger.jsonl`) in step with the note, but only in a vault that already has a `.analysant/` directory. Without that directory no ledger is kept, so claim ids are not tracked across edits; an edit never creates `.analysant/`.
 
 Tool contract: [docs/tool_spec.md](docs/tool_spec.md). Decisions: [docs/adr](docs/adr/README.md).
 

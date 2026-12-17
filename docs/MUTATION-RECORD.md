@@ -21,6 +21,16 @@ against a break proves less than one that did. No `cargo-mutants` run exists; th
 | 2026-12-17 | same | ledger-before left out of `ledger_token` | 1 failed (`a_different_ledger_text_that_yields_the_same_result_is_still_stale`, added for this) |
 | 2026-12-17 | same | ledger-after left out of `ledger_token` | **survived; cannot be killed, argued below** |
 | 2026-12-17 | `transaction::tests::with_ledger` (`crates/editant-core/src/transaction.rs`) | simulated failure/crash between and after the two writes | see "Crash states" below |
+| 2026-12-17 | `tools_write::tests` (`crates/editant-server/src/tools_write.rs`) | `apply_sections` handler passes an empty token | 2 failed |
+| 2026-12-17 | same | one-note-per-call check removed | survived first (the second edit failed on a missing heading, which still gave an error at index 1); test changed so both notes have the heading; now 1 failed |
+| 2026-12-17 | same | `preview_sections` returns no token | 4 failed |
+| 2026-12-17 | same | `preview_sections` returns no diff | 1 failed |
+| 2026-12-17 | same | `apply_sections` reports `ok` on an error | 3 failed |
+| 2026-12-17 | `transaction::tests` (`crates/editant-core/src/transaction.rs`) | recovery ignores the committed flag (always rolls back) | 2 failed (`recovery_leaves_a_committed_journal_applied`, `a_crash_after_the_commit_flag_keeps_the_committed_pair`) |
+| 2026-12-17 | same | recovery does not clear a committed journal's leftovers | 2 failed (same two) |
+| 2026-12-17 | same | `ledger_enabled` always false | 4 failed |
+| 2026-12-17 | same | plain (no-ledger) apply skips the token check | 2 failed |
+| 2026-12-17 | `crates/editant-core/tests/preview.rs` | `preview` hashes the raw (CRLF) note instead of the LF-normalised one | 1 failed (`crlf_and_lf_sources_share_a_token_and_a_result`) |
 | 2026-12-17 | `set_property_preserves_other_lines` (same file) | none tried | **unproven** |
 
 Run on Linux, `editant-core` at the commit that added the test file. The other 345 tests were not sabotaged.
@@ -66,3 +76,13 @@ All run on Linux (`transaction.rs` unit tests do not compile on Windows on `main
 
 So the one half-written state (new note without its ledger) exists only between the crash and the next open, which
 runs recovery before anything else.
+
+## Line endings and the token
+
+`preview`, `apply` and the ledger variants first LF-normalise the note (`normalize_newlines`), then patch and hash.
+So a CRLF note and the same note with LF give **the same token and the same result**, and `apply` writes the
+LF-normalised note. The ledger text is **not** normalised for the token: the ledger is always written LF, and a ledger file
+someone re-saved with CRLF is stale against a token taken on the LF one (the safe direction). Tested by
+`crlf_and_lf_sources_share_a_token_and_a_result` (killed by the "hashes raw bytes" mutant above).
+
+Update: `apply` now restores CRLF (and a BOM) on the result when the note was uniformly CRLF, so bytes outside the edit are identical (`bytes_outside_the_edit_are_identical_on_a_crlf_note_with_a_bom`); a note with mixed endings is refused by preview and apply (code ENCODING, test `a_note_with_mixed_endings_is_refused_by_preview_and_apply_and_nothing_is_changed`); proptest `apply_changes_only_the_edited_section_on_lf_crlf_and_bom_notes` covers LF, CRLF and BOM. `edit_sections` and the other tools still write LF.

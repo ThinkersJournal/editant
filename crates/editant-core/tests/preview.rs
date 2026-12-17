@@ -80,5 +80,43 @@ fn crlf_and_lf_sources_share_a_token_and_a_result() {
     let p = preview("n.md", NOTE, &e).unwrap();
     let pc = preview("n.md", &crlf, &e).unwrap();
     assert_eq!(p.token, pc.token);
-    assert_eq!(apply("n.md", &crlf, &e, &p.token).unwrap(), p.replacement);
+    // The write keeps the note's CRLF: only the edited text changes.
+    let written = apply("n.md", &crlf, &e, &p.token).unwrap();
+    assert_eq!(written, p.replacement.replace('\n', "\r\n"));
+    assert!(
+        written.contains("## A\r\n\r\nalpha\r\n"),
+        "untouched bytes keep CRLF"
+    );
+}
+
+#[test]
+fn bytes_outside_the_edit_are_identical_on_a_crlf_note_with_a_bom() {
+    let e = [edit("B", "BETA\n")];
+    let src = format!("\u{feff}{}", NOTE.replace('\n', "\r\n"));
+    let t = preview("n.md", &src, &e).unwrap().token;
+    let out = apply("n.md", &src, &e, &t).unwrap();
+    let (a, b) = ("\u{feff}## A\r\n\r\nalpha\r\n\r\n", "## C\r\n\r\ngamma\r\n");
+    assert!(out.starts_with(a) && out.ends_with(b), "{out:?}");
+    assert_eq!(out, src.replace("beta", "BETA"));
+}
+
+#[test]
+fn a_note_with_mixed_endings_is_refused_by_preview_and_apply_and_nothing_is_changed() {
+    let e = [edit("B", "BETA\n")];
+    for src in [
+        "## A\r\n\r\nalpha\n\n## B\n\nbeta\n",
+        "## A\r\n\r\nalpha\r\n\r\n## B\r\n\r\nbeta\n",
+        "## A\n\nalpha\r\n## B\n\nbeta\n",
+        "## A\n\nalpha\r## B\n\nbeta\n",
+    ] {
+        let err = preview("n.md", src, &e).unwrap_err();
+        assert_eq!(err[0].error.code, Code::Encoding, "{src:?}");
+        let fake = preview("n.md", &src.replace("\r\n", "\n").replace('\r', "\n"), &e)
+            .unwrap()
+            .token;
+        assert_eq!(
+            apply("n.md", src, &e, &fake).unwrap_err().code,
+            Code::Encoding
+        );
+    }
 }

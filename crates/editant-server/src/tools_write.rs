@@ -674,7 +674,7 @@ impl EditantServer {
 
     /// Preview section edits and get a token that binds the preview to the apply.
     #[tool(
-        description = "Preview section edits on ONE note without writing: returns the diff (removed and added lines) and a token. Edits are the same items as edit_sections, all for the same path. Then call apply_sections with the same edits and the token: it writes exactly the previewed result, or refuses with STALE if the note (or, in an AnalysAnt project, its ledger), the edit or the path changed since the preview. Nothing is written by this tool. In a vault with a `.analysant/` directory the preview also covers the ledger events the edit implies; if claims cannot be matched to the ledger without guessing (identical sentences added or removed) the preview is refused with AMBIGUOUS.",
+        description = "Preview section edits on ONE note without writing: returns the diff (removed and added lines) and a token. Edits are the same items as edit_sections, all for the same path. Then call apply_sections with the same edits and the token: it writes exactly the previewed result, or refuses with STALE if the note (or, in an AnalysAnt project, its ledger), the edit or the path changed since the preview. Nothing is written by this tool. In a vault with a `.analysant/` directory the preview also covers the ledger events the edit implies; if claims cannot be matched to the ledger without guessing (identical sentences added or removed) the preview is refused with AMBIGUOUS. Without a `.analysant/` directory no ledger is kept: edits carry no ledger, so claim ids are not tracked across edits (an edit never creates `.analysant/`).",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -1965,8 +1965,9 @@ mod tests {
 
     #[tokio::test]
     async fn preview_takes_one_note_only() {
-        let (_d, s) = server(&[("a.md", "# A\nx\n"), ("b.md", "# B\ny\n")]);
-        let p = preview(&s, vec![item("a.md", "A", "1"), item("b.md", "B", "2")]).await;
+        // Both notes have a heading "A", so without the one-note rule this preview would succeed.
+        let (_d, s) = server(&[("a.md", "# A\nx\n"), ("b.md", "# A\ny\n")]);
+        let p = preview(&s, vec![item("a.md", "A", "1"), item("b.md", "A", "2")]).await;
         assert!(!p.ok);
         assert_eq!(p.errors[0].index, Some(1));
         assert!(p.token.is_none());
