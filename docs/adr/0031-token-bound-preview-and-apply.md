@@ -1,10 +1,13 @@
-# 31. Token-bound preview and apply for `edit_sections` (proposal)
+# 31. Token-bound preview and apply for `edit_sections`
 
 ## Status
 
-**Proposed. Not implemented.** Decisions D2 (replace the heading too) and D4 (token lifetime) in
-[SPEC-STEP1](../SPEC-STEP1.md) are provisional: CireSnave has not read them. Nothing here is built until they are
-answered. This is differentiator (i) of SPEC-STEP1 section 1.2.
+**Core module built; server tools not yet.** D2 and D4 were **PM-ruled 2026-12-17 as the defaults below, reversible** (not a CireSnave ruling; CireSnave has not read SPEC-STEP1):
+
+- **D2:** a preview/apply replaces the section body only; changing the heading stays `rename`.
+- **D4:** no clock expiry. The token is bound to a hash of the previewed bytes; `apply` refuses a stale token with `STALE` and says so.
+
+`editant_core::preview` (`preview` / `apply`, pure, no file I/O) implements this; `apply` returns the recomputed result only after its hash matched the token, so it cannot return bytes other than the previewed ones. The `preview_sections`/`apply_sections` MCP tools are not built. This is differentiator (i) of SPEC-STEP1 section 1.2.
 
 ## Context
 

@@ -39,4 +39,4 @@ immutable; a changed decision supersedes the old one with a new ADR.
 - [0028](0028-byte-level-note-api.md) — Byte-level note I/O over HTTP
 - [0029](0029-path-segments.md) — Vault paths as segment arrays
 - [0030](0030-read-only-vault.md) — Read-only vault mode
-- [0031](0031-token-bound-preview-and-apply.md) — Token-bound preview and apply (proposal)
+- [0031](0031-token-bound-preview-and-apply.md) — Token-bound preview and apply
