@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MIT
+//! Tests for `editant_core::preview` (ADR-0031). An integration test, so it also compiles on Windows.
+
+use editant_core::preview::{apply, preview};
+use editant_core::{Code, Edit, Operation, Scope, patch_sections};
+
+const NOTE: &str = "## A\n\nalpha\n\n## B\n\nbeta\n\n## C\n\ngamma\n";
+
+fn edit(heading: &str, content: &str) -> Edit {
+    Edit {
+        heading_path: vec![heading.to_string()],
+        operation: Some(Operation::Replace),
+        scope: Scope::Section,
+        content: Some(content.to_string()),
+        ..Edit::default()
+    }
+}
+
+#[test]
+fn apply_returns_exactly_the_previewed_bytes() {
+    let e = [edit("B", "BETA\n")];
+    let p = preview("n.md", NOTE, &e).unwrap();
+    assert_eq!(apply("n.md", NOTE, &e, &p.token).unwrap(), p.replacement);
+    assert_eq!(p.replacement, patch_sections(NOTE, &e).unwrap());
+    assert_eq!(p.diff, "-beta\n+BETA\n");
+}
+
+#[test]
+fn any_single_changed_byte_of_the_note_is_stale() {
+    let e = [edit("B", "BETA\n")];
+    let t = preview("n.md", NOTE, &e).unwrap().token;
+    for i in 0..NOTE.len() {
+        let mut bytes = NOTE.as_bytes().to_vec();
+        bytes[i] = if bytes[i] == b'x' { b'y' } else { b'x' };
+        let changed = String::from_utf8(bytes).unwrap();
+        let r = apply("n.md", &changed, &e, &t);
+        assert_eq!(r.unwrap_err().code, Code::Stale, "byte {i}");
+    }
+}
+
+#[test]
+fn a_different_edit_or_path_is_stale() {
+    let e = [edit("B", "BETA\n")];
+    let t = preview("n.md", NOTE, &e).unwrap().token;
+    let other = [edit("B", "EVIL\n")];
+    assert_eq!(
+        apply("n.md", NOTE, &other, &t).unwrap_err().code,
+        Code::Stale
+    );
+    assert_eq!(apply("m.md", NOTE, &e, &t).unwrap_err().code, Code::Stale);
+    assert_eq!(
+        apply("n.md", NOTE, &e, "pv1-0").unwrap_err().code,
+        Code::Stale
+    );
+}
+
+#[test]
+fn an_edit_that_no_longer_resolves_is_stale_not_a_write() {
+    let e = [edit("B", "BETA\n")];
+    let t = preview("n.md", NOTE, &e).unwrap().token;
+    let without_b = "## A\n\nalpha\n";
+    assert_eq!(
+        apply("n.md", without_b, &e, &t).unwrap_err().code,
+        Code::Stale
+    );
+}
+
+#[test]
+fn no_clock_expiry_the_same_bytes_apply_again() {
+    let e = [edit("B", "BETA\n")];
+    let p = preview("n.md", NOTE, &e).unwrap();
+    assert_eq!(apply("n.md", NOTE, &e, &p.token).unwrap(), p.replacement);
+    assert_eq!(apply("n.md", NOTE, &e, &p.token).unwrap(), p.replacement);
+}
+
+#[test]
+fn crlf_and_lf_sources_share_a_token_and_a_result() {
+    let e = [edit("B", "BETA\n")];
+    let crlf = NOTE.replace('\n', "\r\n");
+    let p = preview("n.md", NOTE, &e).unwrap();
+    let pc = preview("n.md", &crlf, &e).unwrap();
+    assert_eq!(p.token, pc.token);
+    assert_eq!(apply("n.md", &crlf, &e, &p.token).unwrap(), p.replacement);
+}
