@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "editant": {
+      "command": "editant-server",
+      "args": ["--stdio", "--vault", "/path/to/vault"]
+    }
+  }
+}
