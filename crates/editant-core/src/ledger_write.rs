@@ -17,6 +17,10 @@ use analysant_core::{English, Ledger, Markdown, extract_document};
 use crate::error::{Code, Error};
 
 /// Where the ledger lives, relative to the vault root (analysant `ledger_file::LEDGER_PATH`).
+/// The AnalysAnt project directory; its presence turns ledger maintenance on.
+pub const LEDGER_DIR: &str = ".analysant";
+
+/// Where the ledger lives, relative to the vault root (analysant `ledger_file::LEDGER_PATH`).
 pub const LEDGER_PATH: &str = ".analysant/ledger.jsonl";
 
 /// How alike two claims must be to count as one claim edited, as a share of 1000. **400**: AnalysAnt's stated

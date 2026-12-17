@@ -1,6 +1,6 @@
 """Functional suite: per-tool behavioral coverage over stdio.
 
-Exercises every one of the 12 tools against a fixture vault — read/search
+Exercises every one of the 14 tools against a fixture vault — read/search
 shapes, section addressing (occurrence, ambiguity, scope), the content_hash
 edit flow, partial-success vs all-or-nothing failure semantics, NFC path
 handling, the suffix convention, and the read-response size budget.
@@ -75,9 +75,9 @@ def run(c: MCPClient, t: Runner, vault: str) -> None:
     expected = sorted([
         "read_notes", "read_outlines", "read_sections", "list_notes", "search_notes",
         "create_notes", "append_notes", "edit_sections", "replace_text", "edit_properties",
-        "move_notes", "delete_notes",
+        "move_notes", "delete_notes", "preview_sections", "apply_sections",
     ])
-    t.check("all 12 tools advertised", names == expected, str(names))
+    t.check("all 14 tools advertised", names == expected, str(names))
     t.check("serverInfo identifies editant", c.server_info.get("serverInfo", {}).get("name") == "editant",
             json.dumps(c.server_info.get("serverInfo")))
 
@@ -370,6 +370,23 @@ def run(c: MCPClient, t: Runner, vault: str) -> None:
     t.check("ambiguous no occ rejected", not r["ok"] and r["errors"][0]["code"] == "AMBIGUOUS")
 
     # -- replace_text ------------------------------------------------------
+    # -- preview_sections / apply_sections (ADR-0031) ------------------------
+    t.section("preview_sections / apply_sections")
+    reset_edit()
+    ed = [{"path": P("edit.md"), "heading_path": ["A"], "operation": "replace", "scope": "body", "content": "PREVIEWED.\n\n"}]
+    before = body()
+    pv = sc(c.call("preview_sections", {"edits": ed}))
+    t.check("preview ok with token and diff, writes nothing", pv["ok"] and pv["token"].startswith("pv1") and "+PREVIEWED." in pv["diff"] and body() == before)
+    ap = sc(c.call("apply_sections", {"edits": ed, "token": pv["token"]}))
+    t.check("apply writes the previewed edit", ap["ok"] and "PREVIEWED." in body())
+    reset_edit()
+    pv = sc(c.call("preview_sections", {"edits": ed}))
+    other = [dict(ed[0], content="EVIL.\n\n")]
+    ap = sc(c.call("apply_sections", {"edits": other, "token": pv["token"]}))
+    t.check("apply with other edits -> STALE, nothing written", (not ap["ok"]) and ap["errors"][0]["code"] == "STALE" and body() == before)
+    ap = sc(c.call("apply_sections", {"edits": ed, "token": "pv1-00"}))
+    t.check("apply with a made-up token -> STALE", (not ap["ok"]) and ap["errors"][0]["code"] == "STALE")
+
     t.section("replace_text")
     reset_edit()
     rt = lambda items, **kw: sc(c.call("replace_text", {"replaces": items, **kw}))

@@ -203,6 +203,93 @@ pub struct EditSectionsResponse {
     pub sync_warning: Option<String>,
 }
 
+// --- preview_sections / apply_sections (ADR-0031) ---------------------------------------------------
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct PreviewSectionsRequest {
+    /// Section edits for ONE note (every item must name the same `path`).
+    #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
+    pub edits: Vec<EditItem>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct PreviewSectionsResponse {
+    pub ok: bool,
+    /// What would change: the removed (`-`) and added (`+`) lines between the unchanged head and tail of the note.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diff: Option<String>,
+    /// Pass this and the same `edits` to `apply_sections`. It binds the note's current bytes, the edit and the
+    /// exact result, so `apply_sections` writes what was previewed or refuses with STALE.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    /// In an AnalysAnt project (a `.analysant/` directory exists): how many ledger lines the edit adds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ledger_lines_added: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<ApiError>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ApplySectionsRequest {
+    /// The same edits that were previewed.
+    #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
+    pub edits: Vec<EditItem>,
+    /// The `token` from `preview_sections`.
+    pub token: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct ApplySectionsResponse {
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<ApiError>,
+    /// Present while git sync is failing (ADR-0019); see sync_vault.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sync_warning: Option<String>,
+}
+
+/// The one note a preview/apply request addresses, and its core edits.
+fn single_note_edits(
+    edits: &[EditItem],
+) -> Result<(VaultPath, Vec<editant_core::Edit>), Vec<ApiError>> {
+    let Some(first) = edits.first() else {
+        return Err(vec![ApiError {
+            code: "MISSING_CONTENT".into(),
+            message: "at least one edit is required".into(),
+            index: None,
+        }]);
+    };
+    let path = first.path.nfc();
+    let mut core = Vec::with_capacity(edits.len());
+    let mut errors = Vec::new();
+    for (i, e) in edits.iter().enumerate() {
+        if e.path.nfc() != path {
+            errors.push(ApiError {
+                code: "CONFLICT".into(),
+                message: "preview_sections/apply_sections take edits for one note; use edit_sections for several".into(),
+                index: Some(i),
+            });
+            continue;
+        }
+        match to_core_edit(e) {
+            Ok(ce) => core.push(ce),
+            Err(mut err) => {
+                err.index = Some(i);
+                errors.push(err);
+            }
+        }
+    }
+    if errors.is_empty() {
+        Ok((path, core))
+    } else {
+        Err(errors)
+    }
+}
+
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct AppliedEdit {
@@ -583,6 +670,104 @@ impl EditantServer {
         let mut r = self.run_edit_sections(&req.edits).await;
         r.sync_warning = self.sync_warning();
         Ok(Json(r))
+    }
+
+    /// Preview section edits and get a token that binds the preview to the apply.
+    #[tool(
+        description = "Preview section edits on ONE note without writing: returns the diff (removed and added lines) and a token. Edits are the same items as edit_sections, all for the same path. Then call apply_sections with the same edits and the token: it writes exactly the previewed result, or refuses with STALE if the note (or, in an AnalysAnt project, its ledger), the edit or the path changed since the preview. Nothing is written by this tool. In a vault with a `.analysant/` directory the preview also covers the ledger events the edit implies; if claims cannot be matched to the ledger without guessing (identical sentences added or removed) the preview is refused with AMBIGUOUS.",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn preview_sections(
+        &self,
+        Parameters(req): Parameters<PreviewSectionsRequest>,
+    ) -> Result<Json<PreviewSectionsResponse>, ErrorData> {
+        batch_limit(req.edits.len())?;
+        let _guard = self.lock().read().await;
+        let fail = |errors: Vec<ApiError>| PreviewSectionsResponse {
+            ok: false,
+            diff: None,
+            token: None,
+            ledger_lines_added: None,
+            errors,
+        };
+        let (path, core_edits) = match single_note_edits(&req.edits) {
+            Ok(v) => v,
+            Err(errors) => return Ok(Json(fail(errors))),
+        };
+        let rel = match path.rel() {
+            Ok(r) => r,
+            Err(e) => return Ok(Json(fail(vec![ApiError::from_core(&e)]))),
+        };
+        Ok(Json(
+            match self.vault().preview_sections(&rel, &core_edits) {
+                Ok(p) if p.preview.replacement.len() > MAX_WRITE_BYTES => {
+                    fail(vec![ApiError::from_core(&write_size_error(
+                        "edited note",
+                        p.preview.replacement.len(),
+                    ))])
+                }
+                Ok(p) => PreviewSectionsResponse {
+                    ok: true,
+                    diff: Some(p.preview.diff),
+                    token: Some(p.token),
+                    ledger_lines_added: p.appended_ledger_events,
+                    errors: vec![],
+                },
+                Err(editant_core::PreviewFailure::Edits(bes)) => fail(
+                    bes.iter()
+                        .map(|be| ApiError::at(be.index, &be.error))
+                        .collect(),
+                ),
+                Err(editant_core::PreviewFailure::Other(e)) => fail(vec![ApiError::from_core(&e)]),
+            },
+        ))
+    }
+
+    /// Apply a previewed edit; refuses with STALE if anything changed since the preview.
+    #[tool(
+        description = "Apply the edits that preview_sections previewed, using its token. Writes exactly the previewed bytes (and, in an AnalysAnt project, the ledger update with them, as one transaction), or writes nothing and returns STALE with the reason: the note, the ledger, the edit or the path differs from the preview, or the token is not one this server issued for them. Never applies anything other than what was previewed; on STALE call preview_sections again.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            open_world_hint = false
+        )
+    )]
+    pub async fn apply_sections(
+        &self,
+        Parameters(req): Parameters<ApplySectionsRequest>,
+    ) -> Result<Json<ApplySectionsResponse>, ErrorData> {
+        batch_limit(req.edits.len())?;
+        let _guard = self.lock().write().await;
+        let fail = |errors: Vec<ApiError>| ApplySectionsResponse {
+            ok: false,
+            errors,
+            sync_warning: None,
+        };
+        let (path, core_edits) = match single_note_edits(&req.edits) {
+            Ok(v) => v,
+            Err(errors) => return Ok(Json(fail(errors))),
+        };
+        let rel = match path.rel() {
+            Ok(r) => r,
+            Err(e) => return Ok(Json(fail(vec![ApiError::from_core(&e)]))),
+        };
+        match self.vault().apply_sections(&rel, &core_edits, &req.token) {
+            Ok(receipt) => {
+                let ops = EventOp::from_outcomes(&receipt.outcomes);
+                self.emit_event("apply_sections", Some(&receipt.batch_id), &ops);
+                self.auto_commit("apply_sections", &ops, &req.edits).await;
+                Ok(Json(ApplySectionsResponse {
+                    ok: true,
+                    errors: vec![],
+                    sync_warning: self.sync_warning(),
+                }))
+            }
+            Err(e) => Ok(Json(fail(vec![ApiError::from_core(&e)]))),
+        }
     }
 
     /// Replace literal text inside note bodies (all-or-nothing).
@@ -1693,5 +1878,142 @@ mod tests {
             !s.vault().exists("research").unwrap(),
             "no folder was split off"
         );
+    }
+
+    // --- preview_sections / apply_sections over the real handlers ----------------------------------------
+
+    fn item(path: &str, heading: &str, content: &str) -> EditItem {
+        EditItem {
+            path: path.into(),
+            heading_path: vec![heading.into()],
+            occurrence: None,
+            operation: OperationArg::Replace,
+            scope: ScopeArg::Body,
+            content: Some(content.into()),
+            new_heading: None,
+            destination: None,
+            expected_hash: None,
+        }
+    }
+
+    async fn preview(s: &EditantServer, edits: Vec<EditItem>) -> PreviewSectionsResponse {
+        s.preview_sections(Parameters(PreviewSectionsRequest { edits }))
+            .await
+            .unwrap()
+            .0
+    }
+
+    async fn apply(s: &EditantServer, edits: Vec<EditItem>, token: &str) -> ApplySectionsResponse {
+        s.apply_sections(Parameters(ApplySectionsRequest {
+            edits,
+            token: token.into(),
+        }))
+        .await
+        .unwrap()
+        .0
+    }
+
+    #[tokio::test]
+    async fn preview_writes_nothing_and_apply_writes_exactly_the_preview() {
+        let (_d, s) = server(&[("a.md", "# A\nold\n")]);
+        let p = preview(&s, vec![item("a.md", "A", "new")]).await;
+        assert!(p.ok, "{:?}", p.errors);
+        assert_eq!(p.diff.as_deref(), Some("-old\n+new\n"));
+        assert_eq!(s.vault().read_note("a.md").unwrap(), "# A\nold\n");
+        let token = p.token.unwrap();
+        let a = apply(&s, vec![item("a.md", "A", "new")], &token).await;
+        assert!(a.ok, "{:?}", a.errors);
+        assert_eq!(s.vault().read_note("a.md").unwrap(), "# A\nnew\n");
+        // Without a ledger directory, no ledger is created.
+        assert!(!s.vault().ledger_enabled());
+    }
+
+    #[tokio::test]
+    async fn apply_is_stale_with_a_reason_when_the_note_changed_and_writes_nothing() {
+        let (_d, s) = server(&[("a.md", "# A\nold\n")]);
+        let token = preview(&s, vec![item("a.md", "A", "new")])
+            .await
+            .token
+            .unwrap();
+        s.vault()
+            .write_atomic("a.md", b"# A\nsomeone else\n")
+            .unwrap();
+        let a = apply(&s, vec![item("a.md", "A", "new")], &token).await;
+        assert!(!a.ok);
+        assert_eq!(a.errors[0].code, "STALE");
+        assert!(
+            a.errors[0].message.contains("changed since the preview"),
+            "{}",
+            a.errors[0].message
+        );
+        assert_eq!(s.vault().read_note("a.md").unwrap(), "# A\nsomeone else\n");
+    }
+
+    #[tokio::test]
+    async fn apply_refuses_other_edits_than_the_previewed_ones_and_a_made_up_token() {
+        let (_d, s) = server(&[("a.md", "# A\nold\n")]);
+        let token = preview(&s, vec![item("a.md", "A", "new")])
+            .await
+            .token
+            .unwrap();
+        let other = apply(&s, vec![item("a.md", "A", "evil")], &token).await;
+        assert_eq!(other.errors[0].code, "STALE");
+        let fake = apply(&s, vec![item("a.md", "A", "new")], "pv1-00").await;
+        assert_eq!(fake.errors[0].code, "STALE");
+        assert_eq!(s.vault().read_note("a.md").unwrap(), "# A\nold\n");
+    }
+
+    #[tokio::test]
+    async fn preview_takes_one_note_only() {
+        let (_d, s) = server(&[("a.md", "# A\nx\n"), ("b.md", "# B\ny\n")]);
+        let p = preview(&s, vec![item("a.md", "A", "1"), item("b.md", "B", "2")]).await;
+        assert!(!p.ok);
+        assert_eq!(p.errors[0].index, Some(1));
+        assert!(p.token.is_none());
+    }
+
+    #[tokio::test]
+    async fn in_an_analysant_project_the_ledger_is_written_with_the_note() {
+        let list = "# N\n\n## Run\n\n- The service reads every note from the vault directory before it starts answering any request.\n";
+        let (d, s) = server(&[("n.md", list)]);
+        std::fs::create_dir(d.path().join(".analysant")).unwrap();
+        assert!(s.vault().ledger_enabled());
+        let edit = item(
+            "n.md",
+            "Run",
+            "- The service reads every note from the vault directory before it starts answering any client request.\n",
+        );
+        let p = preview(&s, vec![edit]).await;
+        assert!(p.ok, "{:?}", p.errors);
+        assert!(p.ledger_lines_added.unwrap() > 0);
+        let token = p.token.unwrap();
+        let edit = item(
+            "n.md",
+            "Run",
+            "- The service reads every note from the vault directory before it starts answering any client request.\n",
+        );
+        assert!(apply(&s, vec![edit], &token).await.ok);
+        let ledger = std::fs::read_to_string(d.path().join(".analysant/ledger.jsonl")).unwrap();
+        assert!(ledger.contains("any client request"), "{ledger}");
+        // The ledger changed behind the token: stale, note untouched.
+        let again = item(
+            "n.md",
+            "Run",
+            "- Another quite different claim about something else entirely here.\n",
+        );
+        let tok2 = preview(
+            &s,
+            vec![item(
+                "n.md",
+                "Run",
+                "- Another quite different claim about something else entirely here.\n",
+            )],
+        )
+        .await
+        .token
+        .unwrap();
+        std::fs::write(d.path().join(".analysant/ledger.jsonl"), "").unwrap();
+        let stale = apply(&s, vec![again], &tok2).await;
+        assert_eq!(stale.errors[0].code, "STALE");
     }
 }

@@ -62,6 +62,23 @@ enum UndoStep {
     ReverseMove { from: String, to: String },
 }
 
+/// A previewed section edit with its token ([`Vault::preview_sections`]).
+#[derive(Clone, Debug)]
+pub struct VaultPreview {
+    pub preview: crate::preview::Preview,
+    /// `Some(n)` in an AnalysAnt project (ledger lines the edit adds, approximately; the header counts once);
+    /// `None` when the vault keeps no ledger.
+    pub appended_ledger_events: Option<usize>,
+    pub token: String,
+}
+
+/// Why [`Vault::preview_sections`] failed.
+#[derive(Clone, Debug)]
+pub enum PreviewFailure {
+    Edits(Vec<crate::patch::BatchError>),
+    Other(Error),
+}
+
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn new_batch_id() -> String {
@@ -229,24 +246,82 @@ impl Vault {
         }
     }
 
-    /// Apply a previewed edit to note `path` **and** its AnalysAnt ledger as one transaction (ADR-0031, SPEC-STEP1
-    /// 1.9). Under the exclusive lock it reads the note and the ledger as they are now and applies the edit only if
-    /// `token` (from [`crate::preview::preview_with_ledger`]) still matches both; so the bytes written are exactly
-    /// the previewed bytes. The note and `.analysant/ledger.jsonl` land together or not at all.
+    /// Whether this vault belongs to an AnalysAnt project, i.e. `.analysant/` exists. Only then do section edits
+    /// maintain `.analysant/ledger.jsonl`; a vault without it never gets a ledger created by an edit.
+    #[must_use]
+    pub fn ledger_enabled(&self) -> bool {
+        self.dir().is_dir(crate::ledger_write::LEDGER_DIR)
+    }
+
+    /// Preview `edits` on note `path`: the result, a diff and a token, writing nothing. If the vault is an
+    /// AnalysAnt project ([`Self::ledger_enabled`]) the ledger events the edit implies are previewed and bound
+    /// into the token too.
     ///
     /// # Errors
-    /// [`Code::Stale`] when the note, the ledger or the edit changed since the preview; otherwise the usual
-    /// transaction and vault errors (nothing is left changed).
-    pub fn apply_with_ledger(
+    /// [`PreviewFailure::Edits`] for per-edit rejections; [`PreviewFailure::Other`] for a missing note, an
+    /// unusable ledger or an ambiguous claim match (the edit is refused).
+    pub fn preview_sections(
+        &self,
+        path: &str,
+        edits: &[crate::patch::Edit],
+    ) -> std::result::Result<VaultPreview, PreviewFailure> {
+        let note = Self::validate_note_rel(path).map_err(PreviewFailure::Other)?;
+        let note = self.resolve_rel(&note).map_err(PreviewFailure::Other)?;
+        let source = self.read_note(&note).map_err(PreviewFailure::Other)?;
+        if self.ledger_enabled() {
+            let ledger = self.read_ledger_text().map_err(PreviewFailure::Other)?;
+            match crate::preview::preview_with_ledger(&note, &source, edits, &ledger) {
+                Ok(p) => Ok(VaultPreview {
+                    appended_ledger_events: Some(
+                        p.ledger_replacement
+                            .lines()
+                            .count()
+                            .saturating_sub(ledger.lines().count()),
+                    ),
+                    token: p.token,
+                    preview: p.preview,
+                }),
+                Err(crate::preview::LedgerPreviewError::Edits(e)) => Err(PreviewFailure::Edits(e)),
+                Err(crate::preview::LedgerPreviewError::Ledger(e)) => Err(PreviewFailure::Other(e)),
+            }
+        } else {
+            let p =
+                crate::preview::preview(&note, &source, edits).map_err(PreviewFailure::Edits)?;
+            Ok(VaultPreview {
+                appended_ledger_events: None,
+                token: p.token.clone(),
+                preview: p,
+            })
+        }
+    }
+
+    fn read_ledger_text(&self) -> Result<String> {
+        let ledger_path = crate::ledger_write::LEDGER_PATH;
+        match self.dir().read_to_string(ledger_path) {
+            Ok(t) => Ok(t),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+            Err(e) => Err(Error::io(format!("read {ledger_path}: {e}"))),
+        }
+    }
+
+    /// Apply a previewed edit to note `path` (and, in an AnalysAnt project, its ledger) as one transaction
+    /// (ADR-0031, SPEC-STEP1 1.9). Under the exclusive lock it reads the note and the ledger as they are now and
+    /// applies the edit only if `token` (from [`Self::preview_sections`]) still matches them; so the bytes
+    /// written are exactly the previewed bytes. Note and ledger land together or not at all.
+    ///
+    /// # Errors
+    /// [`Code::Stale`] when the note, the ledger, the edit, the path or the project mode changed since the
+    /// preview; otherwise the usual transaction and vault errors (nothing is left changed).
+    pub fn apply_sections(
         &self,
         path: &str,
         edits: &[crate::patch::Edit],
         token: &str,
     ) -> Result<CommitReceipt> {
-        self.apply_with_ledger_inner(path, edits, token, None)
+        self.apply_sections_inner(path, edits, token, None)
     }
 
-    pub(crate) fn apply_with_ledger_inner(
+    pub(crate) fn apply_sections_inner(
         &self,
         path: &str,
         edits: &[crate::patch::Edit],
@@ -259,23 +334,27 @@ impl Vault {
         let _flock = self.exclusive_lock()?;
         let source = self.read_note(&note)?;
         let ledger_path = crate::ledger_write::LEDGER_PATH;
-        let ledger = match self.dir().read_to_string(ledger_path) {
-            Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(Error::io(format!("read {ledger_path}: {e}"))),
-        };
-        let (new_note, new_ledger) =
-            crate::preview::apply_with_ledger(&note, &source, edits, &ledger, token)?;
-        let ops = [
-            Op::Write {
+        let ops = if self.ledger_enabled() {
+            let ledger = self.read_ledger_text()?;
+            let (new_note, new_ledger) =
+                crate::preview::apply_with_ledger(&note, &source, edits, &ledger, token)?;
+            vec![
+                Op::Write {
+                    path: note,
+                    content: new_note.into_bytes(),
+                },
+                Op::Write {
+                    path: ledger_path.to_string(),
+                    content: new_ledger.into_bytes(),
+                },
+            ]
+        } else {
+            let new_note = crate::preview::apply(&note, &source, edits, token)?;
+            vec![Op::Write {
                 path: note,
                 content: new_note.into_bytes(),
-            },
-            Op::Write {
-                path: ledger_path.to_string(),
-                content: new_ledger.into_bytes(),
-            },
-        ];
+            }]
+        };
         self.commit_locked(&ops, crash_after)
     }
 
@@ -884,6 +963,7 @@ mod tests {
         fn setup() -> (tempfile::TempDir, Vault, String) {
             let (dir, vault) = temp_vault();
             std::fs::write(dir.path().join("n.md"), note(S1)).unwrap();
+            std::fs::create_dir(dir.path().join(".analysant")).unwrap();
             let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
             (dir, vault, p.token)
         }
@@ -905,7 +985,7 @@ mod tests {
         fn note_and_ledger_land_together_exactly_as_previewed() {
             let (dir, vault, token) = setup();
             let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
-            vault.apply_with_ledger("n.md", &edit(), &token).unwrap();
+            vault.apply_sections("n.md", &edit(), &token).unwrap();
             assert_eq!(
                 std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
                 p.preview.replacement
@@ -919,9 +999,7 @@ mod tests {
             let (dir, vault, token) = setup();
             let changed = format!("{}\nOne more line.\n", note(S1));
             std::fs::write(dir.path().join("n.md"), &changed).unwrap();
-            let err = vault
-                .apply_with_ledger("n.md", &edit(), &token)
-                .unwrap_err();
+            let err = vault.apply_sections("n.md", &edit(), &token).unwrap_err();
             assert_eq!(err.code, Code::Stale);
             assert_eq!(
                 std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
@@ -941,11 +1019,8 @@ mod tests {
             )
             .unwrap()
             .ledger;
-            std::fs::create_dir_all(dir.path().join(".analysant")).unwrap();
             std::fs::write(dir.path().join(".analysant/ledger.jsonl"), &other).unwrap();
-            let err = vault
-                .apply_with_ledger("n.md", &edit(), &token)
-                .unwrap_err();
+            let err = vault.apply_sections("n.md", &edit(), &token).unwrap_err();
             assert_eq!(err.code, Code::Stale);
             assert_eq!(
                 std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
@@ -954,20 +1029,17 @@ mod tests {
             assert_eq!(ledger_file(dir.path()).unwrap(), other);
         }
 
-        /// The second write fails (a regular file squats where `.analysant/` must be): the first write is
-        /// rolled back. State left: both files exactly as before, no pending journal.
+        /// A directory squats where the ledger file must be: the apply refuses before writing anything.
+        /// (A failure of the SECOND write after the first succeeded is the engine's rollback, covered by
+        /// `a_failing_op_rolls_back_earlier_ops`, and by the crash tests below that stop between the writes.)
         #[test]
-        fn a_failing_ledger_write_rolls_the_note_back() {
+        fn an_unreadable_ledger_refuses_and_writes_nothing() {
             let (dir, vault, token) = setup();
-            std::fs::write(dir.path().join(".analysant"), b"in the way").unwrap();
-            assert!(vault.apply_with_ledger("n.md", &edit(), &token).is_err());
+            std::fs::create_dir_all(dir.path().join(".analysant/ledger.jsonl")).unwrap();
+            assert!(vault.apply_sections("n.md", &edit(), &token).is_err());
             assert_eq!(
                 std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
                 note(S1)
-            );
-            assert_eq!(
-                std::fs::read(dir.path().join(".analysant")).unwrap(),
-                b"in the way"
             );
             assert!(!journal_pending(dir.path()));
         }
@@ -980,7 +1052,7 @@ mod tests {
             let (dir, vault, token) = setup();
             let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
             let err = vault
-                .apply_with_ledger_inner("n.md", &edit(), &token, Some(1))
+                .apply_sections_inner("n.md", &edit(), &token, Some(1))
                 .unwrap_err();
             assert_eq!(err.code, Code::Io);
             // At the crash: new note present, ledger absent, journal pending.
@@ -1007,7 +1079,7 @@ mod tests {
             let (dir, vault, token) = setup();
             let before_ledger = {
                 // first apply to give the ledger an existing version to restore
-                vault.apply_with_ledger("n.md", &edit(), &token).unwrap();
+                vault.apply_sections("n.md", &edit(), &token).unwrap();
                 ledger_file(dir.path()).unwrap()
             };
             let note_now = std::fs::read_to_string(dir.path().join("n.md")).unwrap();
@@ -1022,7 +1094,7 @@ mod tests {
             }];
             let p2 = preview_with_ledger("n.md", &note_now, &edit2, &before_ledger).unwrap();
             let err = vault
-                .apply_with_ledger_inner("n.md", &edit2, &p2.token, Some(2))
+                .apply_sections_inner("n.md", &edit2, &p2.token, Some(2))
                 .unwrap_err();
             assert_eq!(err.code, Code::Io);
             drop(vault);
@@ -1041,7 +1113,7 @@ mod tests {
             let (dir, vault, token) = setup();
             let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
             let err = vault
-                .apply_with_ledger_inner("n.md", &edit(), &token, Some(3))
+                .apply_sections_inner("n.md", &edit(), &token, Some(3))
                 .unwrap_err();
             assert_eq!(err.code, Code::Io);
             assert!(
