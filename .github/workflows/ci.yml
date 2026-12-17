@@ -37,7 +37,7 @@ jobs:
   portfolio:
     permissions:
       contents: read
-    uses: ciresnave/coderipper/.github/workflows/portfolio.yml@467fd259d6d062cba4c5683d310f1a6f2b66e763 # CodeRipper 0.48.1 (pm-ants 2026-11-25)
+    uses: ciresnave/coderipper/.github/workflows/portfolio.yml@2cd65692f275eb5a18138f4d507da69428266253 # CodeRipper v0.52.4
 
   test:
     name: fmt-clippy-test
