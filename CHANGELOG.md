@@ -6,6 +6,7 @@
 - CI: `portfolio` workflow repinned to CodeRipper v0.52.4 (2cd65692).
 - Removed the stale `VERSION` file (read by nothing; the workspace version is in `Cargo.toml`).
 - Added `ROADMAP.md`.
+- Tests: proptest byte-preservation properties for section edits and frontmatter set/remove in `editant-core`, with a recorded sabotage check.
 
 ## 0.2.3 - 2026-12-17 (allocated by pm-assist)
 
