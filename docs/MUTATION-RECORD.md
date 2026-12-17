@@ -85,4 +85,4 @@ LF-normalised note. The ledger text is **not** normalised for the token: the led
 someone re-saved with CRLF is stale against a token taken on the LF one (the safe direction). Tested by
 `crlf_and_lf_sources_share_a_token_and_a_result` (killed by the "hashes raw bytes" mutant above).
 
-Update: `apply` now restores CRLF (and a BOM) on the result when the note was uniformly CRLF, so bytes outside the edit are identical (`bytes_outside_the_edit_are_identical_on_a_crlf_note_with_a_bom`); a note with mixed endings has no single ending and is written LF (`a_note_with_mixed_endings_is_written_as_lf`). `edit_sections` and the other tools still write LF.
+Update: `apply` now restores CRLF (and a BOM) on the result when the note was uniformly CRLF, so bytes outside the edit are identical (`bytes_outside_the_edit_are_identical_on_a_crlf_note_with_a_bom`); a note with mixed endings is refused by preview and apply (code ENCODING, test `a_note_with_mixed_endings_is_refused_by_preview_and_apply_and_nothing_is_changed`); proptest `apply_changes_only_the_edited_section_on_lf_crlf_and_bom_notes` covers LF, CRLF and BOM. `edit_sections` and the other tools still write LF.

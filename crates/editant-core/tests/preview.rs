@@ -101,9 +101,22 @@ fn bytes_outside_the_edit_are_identical_on_a_crlf_note_with_a_bom() {
 }
 
 #[test]
-fn a_note_with_mixed_endings_is_written_as_lf() {
+fn a_note_with_mixed_endings_is_refused_by_preview_and_apply_and_nothing_is_changed() {
     let e = [edit("B", "BETA\n")];
-    let src = "## A\r\n\r\nalpha\n\n## B\n\nbeta\n";
-    let t = preview("n.md", src, &e).unwrap().token;
-    assert!(!apply("n.md", src, &e, &t).unwrap().contains('\r'));
+    for src in [
+        "## A\r\n\r\nalpha\n\n## B\n\nbeta\n",
+        "## A\r\n\r\nalpha\r\n\r\n## B\r\n\r\nbeta\n",
+        "## A\n\nalpha\r\n## B\n\nbeta\n",
+        "## A\n\nalpha\r## B\n\nbeta\n",
+    ] {
+        let err = preview("n.md", src, &e).unwrap_err();
+        assert_eq!(err[0].error.code, Code::Encoding, "{src:?}");
+        let fake = preview("n.md", &src.replace("\r\n", "\n").replace('\r', "\n"), &e)
+            .unwrap()
+            .token;
+        assert_eq!(
+            apply("n.md", src, &e, &fake).unwrap_err().code,
+            Code::Encoding
+        );
+    }
 }
