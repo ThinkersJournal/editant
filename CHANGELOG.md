@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.7 - 2026-12-17 (allocated by pm-assist; additive MCP tools, not breaking)
 
 - `Vault::apply_with_ledger` (0.2.6, library, nothing published) is renamed `Vault::apply_sections` and keeps the ledger only in a vault with a `.analysant/` directory; `Vault::preview_sections` added.
 - MCP tools `preview_sections` and `apply_sections` (apply refuses with STALE unless the note, ledger, edit and path are exactly as previewed; the ledger is maintained only in a vault that has a `.analysant/` directory). New dependency `analysant-core` pinned `=0.3.4`. Similarity threshold 400 permille (AnalysAnt's stated default); ambiguous claim matches refuse the edit.
