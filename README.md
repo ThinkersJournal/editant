@@ -13,6 +13,36 @@ is reserved on crates.io at 0.0.0.
 cargo build --release   # target/release/editant-server
 ```
 
+## Usage
+
+```sh
+# stdio (for a local MCP client); logs go to stderr
+editant-server --stdio --vault /path/to/vault
+
+# Streamable HTTP (the default transport), 127.0.0.1:7654 unless --http-addr / MD_HTTP_ADDR says otherwise
+editant-server --http --vault /path/to/vault --http-token-file /path/to/token
+```
+
+`--vault` (or `MD_VAULT`) is required. `--read-only` (or `MD_READ_ONLY`) serves the vault with no write tools. Every
+option has an `MD_*` environment variable; `editant-server --help` lists them, and `deploy/` has a systemd unit and an
+example environment file.
+
+Example MCP client entry (stdio):
+
+```json
+{ "mcpServers": { "editant": { "command": "editant-server", "args": ["--stdio", "--vault", "/path/to/vault"] } } }
+```
+
+### Tools
+
+Read: `read_notes`, `read_outlines`, `read_sections`, `list_notes`, `search_notes`.
+Write: `create_notes`, `append_notes`, `edit_sections` (replace, append, delete, insert, rename, move by heading path,
+with an optional `expected_hash` from `read_sections` to detect a concurrent change), `replace_text`,
+`edit_properties`, `move_notes`, `delete_notes`. `sync_vault` appears only when git sync is enabled (`MD_GIT_SYNC`).
+`edit_sections`, `replace_text`, `edit_properties`, `move_notes` and `delete_notes` are all-or-nothing: one rejected item
+rejects the batch and nothing is written. The full contract is in [docs/tool_spec.md](docs/tool_spec.md) (written in
+Korean upstream).
+
 Tool contract: [docs/tool_spec.md](docs/tool_spec.md). Decisions: [docs/adr](docs/adr/README.md).
 
-Licence: code from md-mcp is MIT; EditAnt's own additions are MIT OR Apache-2.0.
+Licence: code from md-mcp is MIT; EditAnt's own additions are MIT OR Apache-2.0 (the workspace manifest declares `MIT` for now, and the SPDX check accepts either).
