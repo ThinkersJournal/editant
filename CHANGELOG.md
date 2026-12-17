@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 - 2026-12-17 (allocated by pm-assist)
+
+- CI: the `deny` job runs cargo-deny from the checksummed release binary of CodeRipper's composite action (no Docker Hub pull).
+
 ## 0.2.2 - 2026-12-08 (allocated by pm-assist)
 
 - `serde_json` 1.0.157 in the lockfile (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
