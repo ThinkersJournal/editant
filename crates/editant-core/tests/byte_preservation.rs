@@ -21,7 +21,11 @@ fn body_line() -> impl Strategy<Value = String> {
 
 fn section_body() -> impl Strategy<Value = String> {
     prop::collection::vec(body_line(), 0..4).prop_map(|ls| {
-        if ls.is_empty() { String::new() } else { format!("{}\n\n", ls.join("\n")) }
+        if ls.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n\n", ls.join("\n"))
+        }
     })
 }
 
