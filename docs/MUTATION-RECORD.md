@@ -61,6 +61,7 @@ All run on Linux (`transaction.rs` unit tests do not compile on Windows on `main
 | ledger write fails (a file squats at `.analysant`) | note and ledger exactly as before, no journal | n/a (already rolled back at the failure) |
 | crash after the note write, before the ledger write | **new note, no ledger, journal pending** | note back to the old bytes, still no ledger, journal gone |
 | crash after both writes, before the commit flag | new note and new ledger, journal pending | both restored to their previous bytes, journal gone |
+| crash after the commit flag, before the journal is cleared | new note and new ledger, journal pending **marked committed** | recovery only clears the leftovers; the committed pair stays (`a_crash_after_the_commit_flag_keeps_the_committed_pair`) |
 | note or ledger changed after the preview | nothing written; `STALE` | n/a |
 
 So the one half-written state (new note without its ledger) exists only between the crash and the next open, which

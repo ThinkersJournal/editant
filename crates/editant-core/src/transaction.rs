@@ -213,6 +213,10 @@ impl Vault {
         journal.committed = true;
         match self.write_journal(&journal_path, &journal) {
             Ok(()) => {
+                if crash_after == Some(ops.len() + 1) {
+                    // Crash after the commit flag, before the journal is cleared.
+                    return Err(Error::io("simulated crash"));
+                }
                 self.cleanup(&batch_id, &journal_path);
                 Ok(CommitReceipt { batch_id, outcomes })
             }
@@ -1028,6 +1032,30 @@ mod tests {
                 note_now
             );
             assert_eq!(ledger_file(dir.path()).unwrap(), before_ledger);
+        }
+
+        /// A crash AFTER the commit flag but before the journal is cleared: the pair is committed, so the next
+        /// open only clears the leftovers. It must not roll the committed note and ledger back.
+        #[test]
+        fn a_crash_after_the_commit_flag_keeps_the_committed_pair() {
+            let (dir, vault, token) = setup();
+            let p = preview_with_ledger("n.md", &note(S1), &edit(), "").unwrap();
+            let err = vault
+                .apply_with_ledger_inner("n.md", &edit(), &token, Some(3))
+                .unwrap_err();
+            assert_eq!(err.code, Code::Io);
+            assert!(
+                journal_pending(dir.path()),
+                "journal left behind by the crash"
+            );
+            drop(vault);
+            let _reopened = Vault::open(dir.path()).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join("n.md")).unwrap(),
+                p.preview.replacement
+            );
+            assert_eq!(ledger_file(dir.path()).unwrap(), p.ledger_replacement);
+            assert!(!journal_pending(dir.path()));
         }
     }
 }
