@@ -27,6 +27,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e9d4ee0d472d1cd2e28c97dfa124b3d8d992e10eb0a035f33f5d12e3a177ba3b"
 
 [[package]]
+name = "analysant-core"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3dbed3620384d1266122637aa05a909006604e5ce993417b92729d8e828b2635"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "anes"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -610,6 +620,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 name = "editant-core"
 version = "0.2.5"
 dependencies = [
+ "analysant-core",
  "blake3",
  "cap-std",
  "cap-tempfile",

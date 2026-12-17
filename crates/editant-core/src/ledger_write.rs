@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MIT
+//! The AnalysAnt ledger writer (SPEC-STEP1 1.9): the ledger events a note edit implies.
+//!
+//! Pure: it takes the note's new text and the current ledger **text** and returns the new ledger text. It
+//! never touches a file; the caller writes the note and the ledger together (a transaction), and
+//! [`crate::preview`] binds both results into one token so neither can be written other than as previewed.
+//!
+//! Rules (analysant `docs/LEDGER-WRITER-CONFORMANCE.md`, as relayed in SPEC-STEP1 section 8): ids come from
+//! `analysant_core` (never reimplemented), claims come from its extractor, `reidentify` decides
+//! revised/moved/gone/minted against the file's state, the file keeps every earlier event (union, nothing
+//! deleted), and an unparsable ledger is an error, never overwritten.
+
+use analysant_core::identity::{IdentityParams, observations, reidentify};
+use analysant_core::ledger_file::{self, Event};
+use analysant_core::{English, Ledger, Markdown, extract_document};
+
+use crate::error::{Code, Error};
+
+/// How alike two claims must be to count as one claim edited. **Chosen high** on AnalysAnt's advice: too low
+/// attaches one claim's history to another silently; too high shows as `gone` plus a new unit, which is visible.
+/// A placeholder until AnalysAnt measures a default; changing it changes ledger output (note it in the CHANGELOG).
+pub const EDIT_SIMILARITY_PERMILLE: u32 = 900;
+
+/// The ledger after a note edit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LedgerUpdate {
+    /// The full new ledger file text (format header, canonical order, final newline).
+    pub ledger: String,
+    /// How many events this edit added.
+    pub appended: usize,
+}
+
+fn ledger_err(e: &impl std::fmt::Display) -> Error {
+    Error::new(
+        Code::Conflict,
+        format!("the AnalysAnt ledger cannot be used: {e}"),
+    )
+}
+
+/// The new ledger for `document` after its text became `note_after`, given the current ledger text
+/// (empty for none).
+///
+/// # Errors
+/// [`Code::Conflict`] when the ledger does not parse or merge (it is left as it is); [`Code::Ambiguous`] when
+/// the claims cannot be matched to the ledger's units without guessing (identical sentences added or removed):
+/// the edit is refused rather than recorded with a guessed history.
+pub fn propose(document: &str, note_after: &str, ledger_text: &str) -> Result<LedgerUpdate, Error> {
+    let prior = ledger_file::parse(ledger_text).map_err(|e| ledger_err(&e))?;
+    let state = ledger_file::state(&prior).map_err(|e| ledger_err(&e))?;
+
+    let pack = English::new();
+    let mut scratch = Ledger::default();
+    let doc = extract_document(&Markdown, &pack, &mut scratch, document, note_after);
+    let observed = observations(&pack, &doc);
+    let re = reidentify(
+        &pack,
+        document,
+        &state,
+        &observed,
+        IdentityParams {
+            edit_similarity_permille: EDIT_SIMILARITY_PERMILLE,
+        },
+    );
+    if !re.ambiguities.is_empty() {
+        return Err(Error::new(
+            Code::Ambiguous,
+            format!(
+                "{} claim(s) in {document} cannot be matched to the AnalysAnt ledger without guessing ({}); the edit is refused",
+                re.ambiguities.len(),
+                re.ambiguities[0].reason
+            ),
+        ));
+    }
+
+    let appended = re.events.len();
+    let merged = ledger_file::merge(&prior, &re.events).map_err(|e| ledger_err(&e))?;
+    let events: Vec<Event> = merged.events;
+    let ledger = if events.is_empty() {
+        String::new()
+    } else {
+        ledger_file::render(&events)
+    };
+    Ok(LedgerUpdate { ledger, appended })
+}

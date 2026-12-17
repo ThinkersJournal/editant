@@ -95,3 +95,88 @@ pub fn apply(path: &str, source: &str, edits: &[Edit], token: &str) -> Result<St
         Err(stale())
     }
 }
+
+// --- with the AnalysAnt ledger (SPEC-STEP1 1.9) ----------------------------------------------------
+
+/// A note edit and the ledger update it implies, bound to one token.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LedgerPreview {
+    pub preview: Preview,
+    pub ledger_original: String,
+    pub ledger_replacement: String,
+    /// Binds the path, the note before and after, and the ledger before and after.
+    pub token: String,
+}
+
+/// Why a ledger preview failed.
+#[derive(Clone, Debug)]
+pub enum LedgerPreviewError {
+    Edits(Vec<BatchError>),
+    Ledger(Error),
+}
+
+fn ledger_token(path: &str, before: &str, after: &str, lbefore: &str, lafter: &str) -> String {
+    let mut h = blake3::Hasher::new();
+    for part in [path, before, after, lbefore, lafter] {
+        h.update(&(part.len() as u64).to_le_bytes());
+        h.update(part.as_bytes());
+    }
+    format!("pv1l-{}", h.finalize().to_hex())
+}
+
+/// Like [`preview`], plus the ledger events the edit implies, all bound by one token.
+///
+/// # Errors
+/// [`LedgerPreviewError::Edits`] as [`preview`]; [`LedgerPreviewError::Ledger`] when the ledger cannot be used
+/// or the claims cannot be matched without guessing.
+pub fn preview_with_ledger(
+    path: &str,
+    source: &str,
+    edits: &[Edit],
+    ledger_text: &str,
+) -> Result<LedgerPreview, LedgerPreviewError> {
+    let p = preview(path, source, edits).map_err(LedgerPreviewError::Edits)?;
+    let update = crate::ledger_write::propose(path, &p.replacement, ledger_text)
+        .map_err(LedgerPreviewError::Ledger)?;
+    Ok(LedgerPreview {
+        token: ledger_token(
+            path,
+            &p.original,
+            &p.replacement,
+            ledger_text,
+            &update.ledger,
+        ),
+        ledger_original: ledger_text.to_string(),
+        ledger_replacement: update.ledger,
+        preview: p,
+    })
+}
+
+/// Return `(note, ledger)` only if `token` still describes this path, these note bytes, these edits and these
+/// ledger bytes; both results are recomputed now and returned only after their hashes matched the token.
+///
+/// # Errors
+/// [`Code::Stale`] when anything differs.
+pub fn apply_with_ledger(
+    path: &str,
+    source: &str,
+    edits: &[Edit],
+    ledger_text: &str,
+    token: &str,
+) -> Result<(String, String), Error> {
+    let stale = || {
+        Error::new(
+            Code::Stale,
+            "the note, the ledger, the edit or the path changed since the preview; preview again",
+        )
+    };
+    let original = normalize_newlines(source);
+    let replacement = patch_sections(&original, edits).map_err(|_| stale())?;
+    let update =
+        crate::ledger_write::propose(path, &replacement, ledger_text).map_err(|_| stale())?;
+    if ledger_token(path, &original, &replacement, ledger_text, &update.ledger) == token {
+        Ok((replacement, update.ledger))
+    } else {
+        Err(stale())
+    }
+}

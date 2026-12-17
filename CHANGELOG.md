@@ -2,6 +2,7 @@
 
 ## 0.2.5 - 2026-12-17 (allocated by pm-assist; additive library API, not breaking)
 
+- `editant-core::ledger_write` and `preview::{preview_with_ledger, apply_with_ledger}`: the AnalysAnt ledger events a note edit implies, bound with the note into one token (library only; no MCP tool or disk write yet). New dependency `analysant-core` pinned `=0.3.4`. Similarity threshold 900 permille (placeholder); ambiguous claim matches refuse the edit.
 - `editant-core::preview`: token-bound `preview` / `apply` for section edits (ADR-0031), and a `STALE` error code. Library only; no MCP tool exposes it yet.
 - README trial (built and run over stdio): corrected `--read-only` (it needs a value: `--read-only 1`) and said where the binary is.
 - Docs: `UPGRADING.md`, `examples/`, `docs/MUTATION-RECORD.md`; ROADMAP updated (ledger writer blocked on board 691).
