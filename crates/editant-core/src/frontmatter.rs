@@ -428,6 +428,16 @@ mod tests {
     }
 
     #[test]
+    fn a_flush_left_list_item_with_a_colon_is_never_a_key_of_its_own() {
+        for item in ["- x: 1", "-\tx: 1"] {
+            let src = format!("---\nlist:\n{item}\n---\nb\n");
+            let key = item.split(':').next().unwrap();
+            let out = set_property(&src, key, &json!("v")).unwrap();
+            assert!(out.contains(item), "the list item was replaced: {out:?}");
+        }
+    }
+
+    #[test]
     fn a_list_item_is_not_mistaken_for_a_key_that_starts_with_a_dash() {
         let src = "---\ntags:\n- a\n-b: 1\n---\nx\n";
         // `- a` is a list item of `tags`; `-b: 1` after it is a key of its own.
