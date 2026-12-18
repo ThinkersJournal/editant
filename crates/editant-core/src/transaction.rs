@@ -111,9 +111,18 @@ impl Vault {
                     )));
                 }
             }
+            // The ledger is written only by `apply_sections`, which holds the ledger lock; a batch from outside
+            // would bypass that rule, so it is refused here.
+            if let Op::Write { path, .. } = op
+                && path == crate::ledger_write::LEDGER_PATH
+            {
+                return Err(Error::conflict(format!(
+                    "{path} is written only together with its note by apply_sections, under {}",
+                    crate::ledger_write::LEDGER_LOCK_PATH
+                )));
+            }
             if let Op::Write { path, .. } = op
                 && !Self::is_note_path(path)
-                && path != crate::ledger_write::LEDGER_PATH
             {
                 return Err(Error::new(
                     Code::Suffix,
@@ -990,6 +999,21 @@ mod tests {
 
         fn lock_file(dir: &std::path::Path) -> std::path::PathBuf {
             dir.join(".analysant/ledger.lock")
+        }
+
+        #[test]
+        fn a_batch_from_outside_cannot_write_the_ledger_and_the_ledger_stays_as_it_was() {
+            let (dir, vault, _token) = setup();
+            std::fs::write(dir.path().join(".analysant/ledger.jsonl"), "x\n").unwrap();
+            let err = vault
+                .commit_batch(&[Op::Write {
+                    path: crate::ledger_write::LEDGER_PATH.to_string(),
+                    content: b"hijacked\n".to_vec(),
+                }])
+                .unwrap_err();
+            assert_eq!(err.code, Code::Conflict);
+            assert!(err.message.contains("ledger.lock"), "{}", err.message);
+            assert_eq!(ledger_file(dir.path()).unwrap(), "x\n");
         }
 
         #[test]
