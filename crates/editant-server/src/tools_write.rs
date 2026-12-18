@@ -907,7 +907,13 @@ impl EditantServer {
                     continue;
                 }
             };
-            match patch::patch_sections(&source, &core_edits) {
+            if let Err(e) = editant_core::text::refuse_mixed_endings(&source) {
+                errors.push(ApiError::at(items[0].0, &e));
+                continue;
+            }
+            match patch::patch_sections(&source, &core_edits)
+                .map(|n| editant_core::text::restore_eol(&source, n))
+            {
                 Ok(new_source) if new_source.len() > MAX_WRITE_BYTES => {
                     // The edit would grow the note past the write limit; reject
                     // the whole batch (all-or-nothing) at the first item.
@@ -1001,7 +1007,13 @@ impl EditantServer {
                 .iter()
                 .map(|(_, it)| to_core_replacement(it))
                 .collect();
-            match editant_core::replace_text(&source, &core) {
+            if let Err(e) = editant_core::text::refuse_mixed_endings(&source) {
+                errors.push(ApiError::at(group[0].0, &e));
+                continue;
+            }
+            match editant_core::replace_text(&source, &core)
+                .map(|(n, h)| (editant_core::text::restore_eol(&source, n), h))
+            {
                 Ok((new_source, _)) if new_source.len() > MAX_WRITE_BYTES => {
                     // The replacement would grow the note past the write limit;
                     // reject the whole batch (all-or-nothing) at the first item.
@@ -1106,6 +1118,11 @@ impl EditantServer {
                     continue;
                 }
             };
+            if let Err(e) = editant_core::text::refuse_mixed_endings(&source) {
+                errors.push(ApiError::at(items[0].0, &e));
+                continue;
+            }
+            let original = source.clone();
             let mut path_ok = true;
             for (gi, edit) in items {
                 let result = match &edit.value {
@@ -1137,6 +1154,9 @@ impl EditantServer {
                         break;
                     }
                 }
+            }
+            if path_ok {
+                source = editant_core::text::restore_eol(&original, source);
             }
             if path_ok && source.len() > MAX_WRITE_BYTES {
                 errors.push(ApiError::at(
@@ -1769,6 +1789,99 @@ mod tests {
             .await
             .unwrap()
             .0
+    }
+
+    // --- line endings: the writers change only the bytes they address ------------------------------
+
+    fn raw(d: &tempfile::TempDir) -> Vec<u8> {
+        std::fs::read(d.path().join("n.md")).unwrap()
+    }
+
+    const CRLF_NOTE: &str =
+        "\u{feff}---\r\na: 1\r\n---\r\n# A\r\n\r\nthe qiuck fox\r\n\r\n# B\r\n\r\nkeep\r\n";
+
+    #[tokio::test]
+    async fn replace_text_keeps_crlf_and_bom_outside_the_edit() {
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), CRLF_NOTE).unwrap();
+        let r = run_replace(&s, vec![replace_item("n.md", "qiuck", "quick")], false).await;
+        assert!(r.ok, "{:?}", r.errors);
+        assert_eq!(raw(&d), CRLF_NOTE.replace("qiuck", "quick").into_bytes());
+    }
+
+    #[tokio::test]
+    async fn edit_sections_keeps_crlf_and_bom_outside_the_edit() {
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), CRLF_NOTE).unwrap();
+        let req = serde_json::from_value(json!({"edits": [
+            {"path": ["n.md"], "heading_path": ["A"], "operation": "replace", "scope": "body", "content": "new\n\n"}]}))
+        .unwrap();
+        let r = s.edit_sections(Parameters(req)).await.unwrap().0;
+        assert!(r.ok, "{:?}", r.errors);
+        assert_eq!(
+            raw(&d),
+            CRLF_NOTE
+                .replace("the qiuck fox\r\n\r\n", "new\r\n\r\n")
+                .into_bytes()
+        );
+    }
+
+    #[tokio::test]
+    async fn edit_properties_keeps_crlf_and_bom_outside_the_edit() {
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), CRLF_NOTE).unwrap();
+        let r = s
+            .edit_properties(Parameters(EditPropertiesRequest {
+                edits: vec![PropertyEdit {
+                    path: "n.md".into(),
+                    key: "b".into(),
+                    value: Some(json!(2)),
+                }],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(r.ok, "{:?}", r.errors);
+        let out = String::from_utf8(raw(&d)).unwrap();
+        assert!(out.starts_with('\u{feff}'), "{out:?}");
+        assert!(
+            out.ends_with("# A\r\n\r\nthe qiuck fox\r\n\r\n# B\r\n\r\nkeep\r\n"),
+            "{out:?}"
+        );
+        assert_eq!(
+            out.matches('\n').count(),
+            out.matches("\r\n").count(),
+            "{out:?}"
+        );
+        assert!(out.contains("b: 2"));
+    }
+
+    #[tokio::test]
+    async fn the_writers_refuse_a_note_with_mixed_endings_and_change_nothing() {
+        let mixed = "# A\r\n\r\nthe qiuck fox\n\n# B\n\nkeep\n";
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), mixed).unwrap();
+        let r = run_replace(&s, vec![replace_item("n.md", "qiuck", "quick")], false).await;
+        assert!(!r.ok);
+        assert_eq!(r.errors[0].code, "ENCODING");
+        let req = serde_json::from_value(json!({"edits": [
+            {"path": ["n.md"], "heading_path": ["B"], "operation": "replace", "scope": "body", "content": "z\n"}]}))
+        .unwrap();
+        let r = s.edit_sections(Parameters(req)).await.unwrap().0;
+        assert_eq!(r.errors[0].code, "ENCODING");
+        let r = s
+            .edit_properties(Parameters(EditPropertiesRequest {
+                edits: vec![PropertyEdit {
+                    path: "n.md".into(),
+                    key: "b".into(),
+                    value: Some(json!(2)),
+                }],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(r.errors[0].code, "ENCODING");
+        assert_eq!(raw(&d), mixed.as_bytes());
     }
 
     #[tokio::test]
