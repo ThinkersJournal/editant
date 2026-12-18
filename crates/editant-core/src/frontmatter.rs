@@ -72,6 +72,9 @@ pub fn set_property(source: &str, key: &str, value: &Value) -> Result<String> {
             let inner = inner_text(source, span);
             validate_block(inner)?;
             let mut lines = split_inner(inner);
+            if key_extent(&lines, key).is_none() && has_property(source, key)? {
+                return Err(unlocatable(key));
+            }
             replace_or_append(&mut lines, key, &emitted);
             rebuild(source, span, &lines)
         }
@@ -93,6 +96,10 @@ pub fn remove_property(source: &str, key: &str) -> Result<String> {
     validate_block(inner)?;
     let mut lines = split_inner(inner);
     if !remove_key(&mut lines, key) {
+        // Never report success for a key that is there but whose line was not found.
+        if has_property(source, key)? {
+            return Err(unlocatable(key));
+        }
         return Ok(source.to_string());
     }
     let result = if lines.iter().all(|l| l.trim().is_empty()) {
@@ -169,6 +176,17 @@ mod parse_error_tests {
     }
 }
 
+/// The key is in the parsed frontmatter but no line of the block could be matched to it (for instance an
+/// explicit `? key` entry), so editing it would write the key twice or leave it unchanged.
+fn unlocatable(key: &str) -> Error {
+    Error::new(
+        Code::FrontmatterParse,
+        format!(
+            "frontmatter key {key:?} is present but written in a form EditAnt cannot locate line by line (for example an explicit `? key` entry); nothing was changed. Rewrite it as a plain `key: value` line and retry"
+        ),
+    )
+}
+
 fn split_inner(inner: &str) -> Vec<String> {
     if inner.is_empty() {
         return Vec::new();
@@ -221,18 +239,26 @@ fn is_continuation(line: &str) -> bool {
 
 /// Whether `line` is the top-level key `key` (NFC-compared, quotes stripped).
 fn is_top_level_key(line: &str, key: &str) -> bool {
-    if line.starts_with([' ', '\t']) || line.starts_with('-') {
+    // An indented line is nested; a `-` followed by whitespace (or alone) is a list item. A plain key may
+    // itself start with a dash (`-a: 1`), which is neither.
+    if line.starts_with([' ', '\t'])
+        || line == "-"
+        || line.starts_with("- ")
+        || line.starts_with("-\t")
+    {
         return false;
     }
-    // A quoted key may itself contain a colon, so find the colon after the
-    // closing quote rather than the first colon on the line.
+    // A quoted key may itself contain a colon or an escape, so find the closing quote (not the first
+    // quote character), read the key the way YAML does, and look for the colon after it.
     if let Some(quote) = line.chars().next().filter(|c| *c == '"' || *c == '\'') {
-        if let Some(close) = line[1..].find(quote) {
-            let token = &line[1..=close];
-            let after = line[close + 2..].trim_start();
-            return after.starts_with(':') && nfc(token) == nfc(key);
-        }
-        return false;
+        let Some(close) = closing_quote(line, quote) else {
+            return false;
+        };
+        let Ok(token) = serde_saphyr::from_str::<String>(&line[..=close]) else {
+            return false;
+        };
+        let after = line[close + 1..].trim_start();
+        return after.starts_with(':') && nfc(&token) == nfc(key);
     }
     // A plain key ends at the first `:` followed by whitespace or the line's
     // end; a `:` followed by anything else is part of the key (`dc:title`).
@@ -244,6 +270,24 @@ fn is_top_level_key(line: &str, key: &str) -> bool {
         return false;
     };
     nfc(line[..colon].trim()) == nfc(key)
+}
+
+/// The byte index of the quote that closes the quoted scalar starting at `line[0]`: a double-quoted
+/// scalar skips backslash escapes, a single-quoted one treats `\'\'` as an escaped quote.
+fn closing_quote(line: &str, quote: char) -> Option<usize> {
+    let mut chars = line.char_indices().skip(1).peekable();
+    while let Some((i, c)) = chars.next() {
+        if quote == '"' && c == '\\' {
+            chars.next();
+        } else if c == quote {
+            if quote == '\'' && chars.peek().is_some_and(|(_, n)| *n == '\'') {
+                chars.next();
+            } else {
+                return Some(i);
+            }
+        }
+    }
+    None
 }
 
 /// The `[start, end)` line range a top-level key occupies (its line + value
@@ -357,18 +401,64 @@ mod tests {
     }
 
     #[test]
-    fn setting_a_key_the_scanner_cannot_recognise_is_refused_not_written_twice() {
-        // The existing key is written with an escape (`"a\\tb"`), so it is not found and a second copy would
-        // follow; the guard refuses instead of leaving a duplicate key.
-        let src = "---\n\"a\\tb\": 1\nb: 3\n---\nx\n";
+    fn keys_written_escaped_quoted_or_with_a_leading_dash_are_found_by_set_and_remove() {
+        for (written, key) in [
+            ("\"a\\tb\"", "a\tb"),
+            ("\"a\\nb\"", "a\nb"),
+            ("\"\\uFEFFa\"", "\u{feff}a"),
+            ("-a", "-a"),
+            ("'it''s'", "it's"),
+            ("\"say \\\"hi\\\"\"", "say \"hi\""),
+        ] {
+            let src = format!("---\n{written}: 1\nb: 3\n---\nx\n");
+            assert_eq!(
+                set_property(&src, key, &json!("v"))
+                    .unwrap()
+                    .matches(": ")
+                    .count(),
+                2,
+                "set {key:?} wrote a second copy"
+            );
+            assert_eq!(
+                remove_property(&src, key).unwrap(),
+                "---\nb: 3\n---\nx\n",
+                "remove {key:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_list_item_is_not_mistaken_for_a_key_that_starts_with_a_dash() {
+        let src = "---\ntags:\n- a\n-b: 1\n---\nx\n";
+        // `- a` is a list item of `tags`; `-b: 1` after it is a key of its own.
         assert_eq!(
-            set_property(src, "a\tb", &json!("v")).unwrap_err().code,
-            Code::FrontmatterParse
+            remove_property(src, "-b").unwrap(),
+            "---\ntags:\n- a\n---\nx\n"
         );
-        let src = "---\n-a: 1\nb: 3\n---\nx\n";
-        assert_eq!(
-            set_property(src, "-a", &json!("v")).unwrap_err().code,
-            Code::FrontmatterParse
+    }
+
+    #[test]
+    fn an_explicit_question_mark_key_is_refused_by_set_and_remove_never_reported_as_done() {
+        let src = "---\n? a\n: 1\nb: 3\n---\nx\n";
+        for result in [
+            set_property(src, "a", &json!("v")),
+            remove_property(src, "a"),
+        ] {
+            let err = result.unwrap_err();
+            assert_eq!(err.code, Code::FrontmatterParse);
+            assert!(err.message.contains("\"a\""), "{}", err.message);
+            assert!(
+                err.message.contains("nothing was changed"),
+                "{}",
+                err.message
+            );
+        }
+        // A key that really is absent is still a no-op for remove, and an append for set.
+        assert_eq!(remove_property(src, "zzz").unwrap(), src);
+        assert!(
+            set_property(src, "zzz", &json!(1))
+                .unwrap()
+                .contains("zzz: 1")
         );
     }
 
