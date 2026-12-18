@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.9 - 2026-12-18 (allocated by pm-assist; Windows fixes, not breaking)
 
 - Windows path handling corrected; the commit hook now runs on Windows (through `cmd /C`); the whole test suite passes on Windows.
 
