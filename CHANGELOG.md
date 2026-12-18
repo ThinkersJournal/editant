@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Windows path handling corrected; the commit hook now runs on Windows (through `cmd /C`); the whole test suite passes on Windows.
+
 ## 0.2.8 - 2026-12-17 (allocated by pm-assist; additive, not breaking)
 
 - `apply` / `apply_sections` keep the note's CRLF line endings and BOM: only the edited text changes (a note with mixed endings is refused by preview and apply with an ENCODING error, so no byte outside the edit changes). The token still hashes the LF-normalised note. `editant-core` lib tests now compile on Windows (unix-only symlink/permission tests are `cfg(unix)`).

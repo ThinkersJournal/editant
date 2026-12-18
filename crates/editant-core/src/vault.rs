@@ -128,7 +128,8 @@ impl Vault {
     /// `.` components are dropped. This is defense-in-depth and clean error
     /// reporting; `cap-std` is the kernel backstop for live symlink escape.
     pub fn validate_rel(rel: &str) -> Result<String> {
-        let mut clean = PathBuf::new();
+        // Segments are joined with '/' on every platform (a `PathBuf` would join with '\\' on Windows).
+        let mut clean: Vec<&str> = Vec::new();
         for comp in Path::new(rel).components() {
             match comp {
                 Component::Normal(seg) => {
@@ -143,7 +144,10 @@ impl Vault {
                             ),
                         ));
                     }
-                    clean.push(seg);
+                    clean.push(
+                        seg.to_str()
+                            .ok_or_else(|| Error::traversal(format!("non-UTF-8 path: {rel}")))?,
+                    );
                 }
                 Component::CurDir => {}
                 Component::ParentDir => {
@@ -159,15 +163,13 @@ impl Vault {
                 }
             }
         }
-        let clean = clean
-            .to_str()
-            .ok_or_else(|| Error::traversal(format!("non-UTF-8 path: {rel}")))?;
+        let clean = clean.join("/");
         if clean.is_empty() {
             return Err(Error::traversal(
                 "path resolves to the vault root".to_string(),
             ));
         }
-        Ok(clean.to_string())
+        Ok(clean)
     }
 
     /// Whether `rel` targets a protected directory — the server's internal
@@ -576,6 +578,14 @@ mod tests {
             .join("/")
             + "/n.md";
         assert!(Vault::validate_rel(&deep).is_ok());
+    }
+
+    #[test]
+    fn validate_rel_treats_a_windows_path_like_a_unix_one() {
+        assert_eq!(Vault::validate_rel("a/b/c.md").unwrap(), "a/b/c.md");
+        #[cfg(windows)]
+        assert_eq!(Vault::validate_rel("a\\b\\c.md").unwrap(), "a/b/c.md");
+        assert!(!Vault::validate_rel("./a/./b.md").unwrap().contains('\\'));
     }
 
     #[test]

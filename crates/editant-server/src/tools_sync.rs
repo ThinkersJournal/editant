@@ -437,7 +437,8 @@ mod tests {
         // The rebase was aborted: local content intact, no markers, no
         // rebase-in-progress state.
         let text = std::fs::read_to_string(vault_dir.join("seed.md")).unwrap();
-        assert_eq!(text, "# Seed\nlocal line\n");
+        // git on Windows may check the file out with CRLF (core.autocrlf): the content is what matters.
+        assert_eq!(text.replace("\r\n", "\n"), "# Seed\nlocal line\n");
         assert!(!vault_dir.join(".git/rebase-merge").exists());
         assert!(!vault_dir.join(".git/rebase-apply").exists());
     }

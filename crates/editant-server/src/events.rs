@@ -197,9 +197,20 @@ pub fn spawn_hook(command: String) -> mpsc::UnboundedSender<String> {
 }
 
 async fn run_hook_once(command: &str, line: &str) {
-    let child = tokio::process::Command::new("/bin/sh")
-        .arg("-c")
-        .arg(command)
+    // The hook is a shell command line: `/bin/sh -c` on Unix, `cmd /C` on Windows (there is no /bin/sh).
+    #[cfg(unix)]
+    let mut cmd = {
+        let mut c = tokio::process::Command::new("/bin/sh");
+        c.arg("-c").arg(command);
+        c
+    };
+    #[cfg(windows)]
+    let mut cmd = {
+        let mut c = tokio::process::Command::new("cmd");
+        c.arg("/C").raw_arg(command);
+        c
+    };
+    let child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::inherit())
@@ -393,7 +404,11 @@ mod tests {
     async fn hook_receives_each_record_on_stdin() {
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("hook-out");
-        let tx = spawn_hook(format!("cat >> {}", out.display()));
+        #[cfg(unix)]
+        let hook = format!("cat >> {}", out.display());
+        #[cfg(windows)]
+        let hook = format!("findstr \"^\" >> \"{}\"", out.display());
+        let tx = spawn_hook(hook);
         let sink = EventSink::open(dir.path(), Some(tx)).unwrap();
         sink.emit(
             "create_notes",
