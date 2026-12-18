@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.11 - 2026-12-18 (allocated by pm-assist; byte-preservation fix, not breaking)
 
 - `append_notes` no longer rewrites the note it appends to: the existing bytes (CRLF, BOM) stay as they are and the appended text takes the note's line ending. `create_notes` keeps the CRLF/BOM of the content it is given, also around the frontmatter block it adds. Both refuse mixed line endings with `ENCODING`. `editant_core::text::uses_crlf` is new.
 
