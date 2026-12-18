@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `set_property` / `remove_property` (and so `edit_properties`): keys written with an escape or quotes (`"a\tb"`, a BOM, `'it''s'`) or with a leading dash (`-a`) are now found, so setting them replaces the line instead of being refused, and removing them removes the line instead of returning success with the note unchanged. A key that is present only in a form the line scanner cannot locate (an explicit `? key` entry) is now refused by both with `FRONTMATTER_PARSE` naming the key and saying nothing was changed; `remove_property` never reports success for a key that exists and was not removed.
+- `set_property` / `remove_property` (and so `edit_properties`): keys written with an escape or quotes (`"a\tb"`, a BOM, `'it''s'`) or with a leading dash (`-a`) are now found by both. A key the scanner cannot locate (an explicit `? key` entry) is refused with `FRONTMATTER_PARSE`, naming the key and saying nothing was changed.
 
 ## 0.2.15 - 2026-12-18 (allocated by pm-assist; tests and docs only, not breaking)
 
