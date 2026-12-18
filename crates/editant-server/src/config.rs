@@ -105,7 +105,7 @@ pub enum TransportKind {
 /// The two allowlists share one shape: `None` = apply the guard's secure default,
 /// `Some(vec![])` = the literal `*` (disable the guard), `Some(non-empty)` =
 /// restrict to that list. A malformed list (e.g. `,`) is a hard error, never a
-/// silent disable — see [`parse_allowlist`].
+/// silent disable — see `parse_allowlist`.
 #[derive(Debug, Clone)]
 pub struct HttpConfig {
     /// Socket address to bind (`MD_HTTP_ADDR`).

@@ -4,7 +4,7 @@
 //! Both are single (non-batch) read tools. list_notes pages a sorted vault walk;
 //! search_notes scans note bodies with an aho-corasick automaton and filters
 //! frontmatter ([ADR-0010](../../../docs/adr/0010-search-strategy.md)). A CJK
-//! query scans a second time over [`cjk_fold`]ed text, so spacing and inline
+//! query scans a second time over `cjk_fold`ed text, so spacing and inline
 //! style inside a term do not hide it.
 
 use aho_corasick::AhoCorasick;

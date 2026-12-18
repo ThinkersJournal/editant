@@ -70,4 +70,4 @@ preview again. Both tools take edits for one note per call.
 
 Tool contract: [docs/tool_spec.md](docs/tool_spec.md). Decisions: [docs/adr](docs/adr/README.md).
 
-Licence: code from md-mcp is MIT; EditAnt's own additions are MIT OR Apache-2.0 (the workspace manifest declares `MIT` for now, and the SPDX check accepts either).
+Licence: `MIT`. Code from md-mcp is MIT (its manifest says so; it ships no licence file, see [THIRD-PARTY.md](THIRD-PARTY.md)); EditAnt's own additions are offered under MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`), but the crates as a whole are published as `MIT`, the one expression true for every file. The upstream notice ships in each package.

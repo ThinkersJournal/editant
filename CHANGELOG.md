@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- First-release preparation, no behaviour change: package metadata and a README for both crates; `editant-server` names `editant-core` by version as well as path; `rust-version` is 1.89, measured (CI job `msrv (1.89)`); rustdoc builds without warnings (CI job `rustdoc-and-package-list`); the licence files and the upstream notice ship in each crate; unused workspace dependencies `insta` and `memchr` removed; the README is checked by tests (`editant-core` doctest, `editant-server/tests/readme.rs`). The licence stays `MIT` (see `docs/FIRST-RELEASE.md`).
+
 ## 0.2.11 - 2026-12-18 (allocated by pm-assist; byte-preservation fix, not breaking)
 
 - `append_notes` no longer rewrites the note it appends to: the existing bytes (CRLF, BOM) stay as they are and the appended text takes the note's line ending. `create_notes` keeps the CRLF/BOM of the content it is given, also around the frontmatter block it adds. Both refuse mixed line endings with `ENCODING`. `editant_core::text::uses_crlf` is new.
