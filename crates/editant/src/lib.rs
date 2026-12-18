@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! editant-core — the vault model for editant.
+//! editant — the vault model for editant.
 //!
 //! This crate holds all pure logic: path-safe vault access, the Markdown
 //! document/section parser, frontmatter handling, content hashing, and the

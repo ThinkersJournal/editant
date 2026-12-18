@@ -16,7 +16,7 @@ publish = false
 workspace = true
 
 [dependencies]
-editant-core.workspace = true
+editant.workspace = true
 aho-corasick.workspace = true
 axum.workspace = true
 http-body.workspace = true

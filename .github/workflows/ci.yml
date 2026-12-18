@@ -66,7 +66,7 @@ jobs:
       - name: Package contents (both crates; printed so a missing licence file shows)
         run: |
           set -eu
-          for c in editant-core editant-server; do
+          for c in editant editant-server; do
             cargo package --locked --allow-dirty --list -p "$c" > "/tmp/$c.list"
             for f in LICENSE-MIT LICENSE-APACHE THIRD-PARTY.md Cargo.toml; do
               grep -qx "$f" "/tmp/$c.list" || { echo "$c package lacks $f"; exit 1; }

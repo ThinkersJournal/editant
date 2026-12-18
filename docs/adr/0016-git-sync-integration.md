@@ -39,7 +39,7 @@ cron job, an editor plugin, or a second process) can tear both.
 
 ## Decision
 
-We will add git sync as an **opt-in feature of `editant-server`**, keeping `editant-core`
+We will add git sync as an **opt-in feature of `editant-server`**, keeping `editant`
 git-free. It is enabled only by `MD_GIT_SYNC=1`; without it the server gains no
 git behavior and exposes no new tool.
 

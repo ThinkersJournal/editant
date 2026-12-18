@@ -16,7 +16,7 @@ repository = "https://github.com/ThinkersJournal/editant"
 # Internal
 # `version` is the published requirement; `path` is used inside the workspace. ^0.2 covers every 0.2.x, so a patch
 # stamp needs no edit here; a 0.3 release must change it (cargo refuses a path crate that no longer satisfies it).
-editant-core = { path = "crates/editant-core", version = "0.2" }
+editant = { path = "crates/editant", version = "0.2" }
 
 # AnalysAnt ledger writer (SPEC-STEP1 1.9). Exact pin: only content_id/UnitKind/UnitId are the stable surface; the writer flow
 # may change in any 0.n minor, so re-confirm per minor.

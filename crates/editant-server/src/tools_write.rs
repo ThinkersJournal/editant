@@ -9,8 +9,8 @@
 
 use std::collections::BTreeMap;
 
-use editant_core::section::Scope;
-use editant_core::{Code, Document, Op, frontmatter, patch};
+use editant::section::Scope;
+use editant::{Code, Document, Op, frontmatter, patch};
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::schemars::JsonSchema;
 use rmcp::{ErrorData, tool, tool_router};
@@ -32,7 +32,7 @@ where
 }
 
 fn body_has_frontmatter(content: &str) -> bool {
-    let normalized = editant_core::text::normalize_newlines(content);
+    let normalized = editant::text::normalize_newlines(content);
     Document::parse(&normalized).frontmatter.is_some()
 }
 
@@ -253,9 +253,7 @@ pub struct ApplySectionsResponse {
 }
 
 /// The one note a preview/apply request addresses, and its core edits.
-fn single_note_edits(
-    edits: &[EditItem],
-) -> Result<(VaultPath, Vec<editant_core::Edit>), Vec<ApiError>> {
+fn single_note_edits(edits: &[EditItem]) -> Result<(VaultPath, Vec<editant::Edit>), Vec<ApiError>> {
     let Some(first) = edits.first() else {
         return Err(vec![ApiError {
             code: "MISSING_CONTENT".into(),
@@ -301,28 +299,25 @@ pub struct AppliedEdit {
     pub content_hash: Option<String>,
 }
 
-fn to_core_edit(item: &EditItem) -> Result<editant_core::Edit, ApiError> {
+fn to_core_edit(item: &EditItem) -> Result<editant::Edit, ApiError> {
     let operation = match item.operation {
-        OperationArg::Replace => editant_core::Operation::Replace,
-        OperationArg::Append => editant_core::Operation::Append,
-        OperationArg::Delete => editant_core::Operation::Delete,
-        OperationArg::InsertBefore => editant_core::Operation::InsertBefore,
-        OperationArg::InsertAfter => editant_core::Operation::InsertAfter,
-        OperationArg::Rename => editant_core::Operation::Rename,
-        OperationArg::Move => editant_core::Operation::Move,
+        OperationArg::Replace => editant::Operation::Replace,
+        OperationArg::Append => editant::Operation::Append,
+        OperationArg::Delete => editant::Operation::Delete,
+        OperationArg::InsertBefore => editant::Operation::InsertBefore,
+        OperationArg::InsertAfter => editant::Operation::InsertAfter,
+        OperationArg::Rename => editant::Operation::Rename,
+        OperationArg::Move => editant::Operation::Move,
     };
-    let destination = item
-        .destination
-        .as_ref()
-        .map(|d| editant_core::Destination {
-            heading_path: d.heading_path.clone(),
-            occurrence: d.occurrence,
-            position: match d.position {
-                PositionArg::Before => editant_core::Position::Before,
-                PositionArg::After => editant_core::Position::After,
-            },
-        });
-    Ok(editant_core::Edit {
+    let destination = item.destination.as_ref().map(|d| editant::Destination {
+        heading_path: d.heading_path.clone(),
+        occurrence: d.occurrence,
+        position: match d.position {
+            PositionArg::Before => editant::Position::Before,
+            PositionArg::After => editant::Position::After,
+        },
+    });
+    Ok(editant::Edit {
         heading_path: item.heading_path.clone(),
         occurrence: item.occurrence,
         operation: Some(operation),
@@ -457,8 +452,8 @@ pub struct ReplaceHit {
     pub text: String,
 }
 
-fn to_core_replacement(item: &ReplaceItem) -> editant_core::Replacement {
-    editant_core::Replacement {
+fn to_core_replacement(item: &ReplaceItem) -> editant::Replacement {
+    editant::Replacement {
         heading_path: item.heading_path.clone(),
         occurrence: item.occurrence,
         scope: item.scope.into(),
@@ -561,7 +556,7 @@ impl EditantServer {
                 };
                 let result = match (&note.base, &note.content) {
                     (Some(_), _) if note.content.is_some() || note.frontmatter.is_some() => {
-                        Err(editant_core::Error::conflict(
+                        Err(editant::Error::conflict(
                             "base copies a note verbatim; pass neither content nor frontmatter",
                         ))
                     }
@@ -574,26 +569,26 @@ impl EditantServer {
                             }
                             self.vault().create_note(&rel, text.as_bytes(), req.overwrite)
                         }),
-                    (None, None) => Err(editant_core::Error::new(
+                    (None, None) => Err(editant::Error::new(
                         Code::MissingContent,
                         "content is required unless base is given",
                     )),
                     (None, Some(content)) if body_has_frontmatter(content) => {
-                        Err(editant_core::Error::conflict(
+                        Err(editant::Error::conflict(
                             "content must not start with a --- frontmatter block; pass frontmatter separately",
                         ))
                     }
                     (None, Some(content)) => {
                         let fm = note.frontmatter.clone().unwrap_or(Value::Null);
                         // The note keeps the ending and BOM of the content given; mixed endings are refused.
-                        editant_core::text::refuse_mixed_endings(content)
+                        editant::text::refuse_mixed_endings(content)
                             .and_then(|()| {
                                 frontmatter::with_frontmatter(
-                                    &editant_core::text::normalize_newlines(content),
+                                    &editant::text::normalize_newlines(content),
                                     &fm,
                                 )
                             })
-                            .map(|text| editant_core::text::restore_eol(content, text))
+                            .map(|text| editant::text::restore_eol(content, text))
                             .and_then(|text| {
                             if text.len() > MAX_WRITE_BYTES {
                                 return Err(write_size_error("note", text.len()));
@@ -726,12 +721,12 @@ impl EditantServer {
                     ledger_lines_added: p.appended_ledger_events,
                     errors: vec![],
                 },
-                Err(editant_core::PreviewFailure::Edits(bes)) => fail(
+                Err(editant::PreviewFailure::Edits(bes)) => fail(
                     bes.iter()
                         .map(|be| ApiError::at(be.index, &be.error))
                         .collect(),
                 ),
-                Err(editant_core::PreviewFailure::Other(e)) => fail(vec![ApiError::from_core(&e)]),
+                Err(editant::PreviewFailure::Other(e)) => fail(vec![ApiError::from_core(&e)]),
             },
         ))
     }
@@ -832,7 +827,7 @@ impl EditantServer {
                 };
             }
         };
-        if let Err(e) = editant_core::Vault::validate_note_rel(&rel) {
+        if let Err(e) = editant::Vault::validate_note_rel(&rel) {
             return AppendResult {
                 path: item.path.clone(),
                 appended: false,
@@ -853,7 +848,7 @@ impl EditantServer {
         // Only the appended bytes are new: the note keeps its own CRLF/BOM, and the appended text takes the
         // note's ending (its own, if the note has no line break yet). Mixed endings are refused.
         for text in [&base, &item.content] {
-            if let Err(e) = editant_core::text::refuse_mixed_endings(text) {
+            if let Err(e) = editant::text::refuse_mixed_endings(text) {
                 return AppendResult {
                     path: item.path.clone(),
                     appended: false,
@@ -861,10 +856,10 @@ impl EditantServer {
                 };
             }
         }
-        let crlf = editant_core::text::uses_crlf(&base)
-            .or_else(|| editant_core::text::uses_crlf(&item.content))
+        let crlf = editant::text::uses_crlf(&base)
+            .or_else(|| editant::text::uses_crlf(&item.content))
             .unwrap_or(false);
-        let added = editant_core::text::normalize_newlines(&item.content)
+        let added = editant::text::normalize_newlines(&item.content)
             .replace('\n', if crlf { "\r\n" } else { "\n" });
         let combined = format!("{base}{added}");
         // Bound the resulting note, so repeated appends can't grow it unbounded.
@@ -931,12 +926,12 @@ impl EditantServer {
                     continue;
                 }
             };
-            if let Err(e) = editant_core::text::refuse_mixed_endings(&source) {
+            if let Err(e) = editant::text::refuse_mixed_endings(&source) {
                 errors.push(ApiError::at(items[0].0, &e));
                 continue;
             }
             match patch::patch_sections(&source, &core_edits)
-                .map(|n| editant_core::text::restore_eol(&source, n))
+                .map(|n| editant::text::restore_eol(&source, n))
             {
                 Ok(new_source) if new_source.len() > MAX_WRITE_BYTES => {
                     // The edit would grow the note past the write limit; reject
@@ -1027,16 +1022,16 @@ impl EditantServer {
                     continue;
                 }
             };
-            let core: Vec<editant_core::Replacement> = group
+            let core: Vec<editant::Replacement> = group
                 .iter()
                 .map(|(_, it)| to_core_replacement(it))
                 .collect();
-            if let Err(e) = editant_core::text::refuse_mixed_endings(&source) {
+            if let Err(e) = editant::text::refuse_mixed_endings(&source) {
                 errors.push(ApiError::at(group[0].0, &e));
                 continue;
             }
-            match editant_core::replace_text(&source, &core)
-                .map(|(n, h)| (editant_core::text::restore_eol(&source, n), h))
+            match editant::replace_text(&source, &core)
+                .map(|(n, h)| (editant::text::restore_eol(&source, n), h))
             {
                 Ok((new_source, _)) if new_source.len() > MAX_WRITE_BYTES => {
                     // The replacement would grow the note past the write limit;
@@ -1142,7 +1137,7 @@ impl EditantServer {
                     continue;
                 }
             };
-            if let Err(e) = editant_core::text::refuse_mixed_endings(&source) {
+            if let Err(e) = editant::text::refuse_mixed_endings(&source) {
                 errors.push(ApiError::at(items[0].0, &e));
                 continue;
             }
@@ -1155,7 +1150,7 @@ impl EditantServer {
                         // Removing an absent key is a rejection (not a silent no-op).
                         match frontmatter::has_property(&source, &edit.key) {
                             Ok(true) => frontmatter::remove_property(&source, &edit.key),
-                            Ok(false) => Err(editant_core::Error::not_found(format!(
+                            Ok(false) => Err(editant::Error::not_found(format!(
                                 "cannot remove absent key: {}",
                                 edit.key
                             ))),
@@ -1180,7 +1175,7 @@ impl EditantServer {
                 }
             }
             if path_ok {
-                source = editant_core::text::restore_eol(&original, source);
+                source = editant::text::restore_eol(&original, source);
             }
             if path_ok && source.len() > MAX_WRITE_BYTES {
                 errors.push(ApiError::at(
@@ -1234,7 +1229,7 @@ impl EditantServer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use editant_core::Vault;
+    use editant::Vault;
     use rmcp::handler::server::wrapper::Parameters;
     use serde_json::json;
 

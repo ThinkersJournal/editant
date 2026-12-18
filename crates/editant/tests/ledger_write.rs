@@ -2,9 +2,9 @@
 //! The AnalysAnt ledger writer (SPEC-STEP1 1.9) bound to the token-bound preview/apply (ADR-0031).
 
 use analysant_core::ledger_file::{self, Event};
-use editant_core::ledger_write::propose;
-use editant_core::preview::{apply_with_ledger, preview_with_ledger};
-use editant_core::{Code, Edit, Operation, Scope};
+use editant::ledger_write::propose;
+use editant::preview::{apply_with_ledger, preview_with_ledger};
+use editant::{Code, Edit, Operation, Scope};
 
 // AnalysAnt extracts claims from list items (and table cells, bold, code spans), not from plain paragraphs.
 const DOC: &str = "n.md";

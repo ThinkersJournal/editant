@@ -2,7 +2,7 @@
 //! The README's claims that a test can check: the tool lists match what the server advertises, and the command-line
 //! flags it shows exist.
 
-use editant_core::Vault;
+use editant::Vault;
 use editant_server::EditantServer;
 use rmcp::{ServiceExt, serve_client};
 

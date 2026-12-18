@@ -8,7 +8,7 @@
 //! style inside a term do not hide it.
 
 use aho_corasick::AhoCorasick;
-use editant_core::frontmatter;
+use editant::frontmatter;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::schemars::JsonSchema;
 use rmcp::{ErrorData, tool, tool_router};
@@ -245,7 +245,7 @@ impl EditantServer {
             .as_deref()
             .map(|q| {
                 q.split_whitespace()
-                    .map(|w| editant_core::text::nfc(w).into_owned())
+                    .map(|w| editant::text::nfc(w).into_owned())
                     .collect()
             })
             .unwrap_or_default();
@@ -279,18 +279,18 @@ impl EditantServer {
             let Ok(raw) = self.vault().read_note(&entry.path) else {
                 continue;
             };
-            let normalized = editant_core::text::normalize_newlines(&raw).into_owned();
+            let normalized = editant::text::normalize_newlines(&raw).into_owned();
             let fm = frontmatter::parse(&normalized).ok().flatten();
 
             if !self.matches_frontmatter(req, fm.as_ref()) {
                 continue;
             }
 
-            let body = editant_core::Document::parse(&normalized)
+            let body = editant::Document::parse(&normalized)
                 .whole_body_span()
                 .of(&normalized)
                 .to_string();
-            let body = editant_core::text::nfc(&body).into_owned();
+            let body = editant::text::nfc(&body).into_owned();
             let (text_ok, snippet, match_count) = self.match_query(
                 req,
                 &keywords,
@@ -383,10 +383,10 @@ impl EditantServer {
         let want_content = matches!(req.mode, SearchMode::Content | SearchMode::Both);
         let want_filename = matches!(req.mode, SearchMode::Filename | SearchMode::Both);
         let query_lower =
-            editant_core::text::nfc(req.query.as_deref().unwrap_or_default()).to_lowercase();
+            editant::text::nfc(req.query.as_deref().unwrap_or_default()).to_lowercase();
 
         let filename_hit = want_filename && !query_lower.is_empty() && {
-            let path_lower = editant_core::text::nfc(path).to_lowercase();
+            let path_lower = editant::text::nfc(path).to_lowercase();
             path_lower.contains(&query_lower)
                 || (query_has_cjk && folded_contains(&path_lower, &query_lower))
         };
@@ -462,7 +462,7 @@ fn build_snippet(body: &str, off: usize, context_lines: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use editant_core::Vault;
+    use editant::Vault;
     use rmcp::handler::server::wrapper::Parameters;
     use serde_json::json;
 

@@ -22,7 +22,7 @@ results should be kept for comparison without polluting the repository.
   `tools/list` (asserting the full 12-tool surface), and a structured tool call.
   rmcp's `client` feature is a dev-dependency only, so the shipped binary stays
   client-free.
-- **Benchmarks with `criterion`**, harness crate `editant-core/benches/`, measuring
+- **Benchmarks with `criterion`**, harness crate `editant/benches/`, measuring
   parse, content-hash, frontmatter splice, and section patch on representative
   notes. Verification runs them with `CRITERION_HOME=$PWD/.local/bench`, so
   criterion's reports and history land in the git-ignored `.local/` directory and

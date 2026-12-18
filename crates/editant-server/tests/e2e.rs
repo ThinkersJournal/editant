@@ -2,7 +2,7 @@
 //! End-to-end MCP protocol test: an in-process client drives the real server
 //! over a duplex transport, exercising initialize, tools/list, and a tool call.
 
-use editant_core::Vault;
+use editant::Vault;
 use editant_server::EditantServer;
 use rmcp::model::CallToolRequestParams;
 use rmcp::{ServiceExt, serve_client};

@@ -4,7 +4,7 @@
 
 use anyhow::Result;
 use clap::Parser;
-use editant_core::Vault;
+use editant::Vault;
 use editant_server::EditantServer;
 use editant_server::config::{Cli, Config, Transport};
 use rmcp::ServiceExt;

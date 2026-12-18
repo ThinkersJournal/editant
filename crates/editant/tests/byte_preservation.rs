@@ -6,8 +6,8 @@
 //! fail; (2) `remove_key` drains one line too many -> `remove_property_drops_only_its_line` fails.
 //! No sabotage of `set_property` was tried, so `set_property_preserves_other_lines` is unproven.
 
-use editant_core::frontmatter::{remove_property, set_property};
-use editant_core::{Edit, Operation, Scope, patch_sections};
+use editant::frontmatter::{remove_property, set_property};
+use editant::{Edit, Operation, Scope, patch_sections};
 use proptest::prelude::*;
 use serde_json::json;
 
@@ -49,7 +49,7 @@ proptest! {
     fn replace_text_and_set_property_keep_line_endings_and_bom(
         bodies in doc_parts(), crlf in any::<bool>(), bom in any::<bool>(),
     ) {
-        use editant_core::text::restore_eol;
+        use editant::text::restore_eol;
         let conv = |s: &str| {
             let t = if crlf { s.replace('\n', "\r\n") } else { s.to_string() };
             if bom { format!("\u{feff}{t}") } else { t }
@@ -62,7 +62,7 @@ proptest! {
         prop_assert_eq!(out.starts_with('\u{feff}'), bom);
         prop_assert_eq!(out.contains('\r'), crlf);
         if crlf { prop_assert_eq!(out.matches('\n').count(), out.matches("\r\n").count()); }
-        let (r, _) = editant_core::replace_text(&source, &[editant_core::Replacement {
+        let (r, _) = editant::replace_text(&source, &[editant::Replacement {
             find: "## s0".into(), replace: "## S0".into(), heading_path: vec![], occurrence: None,
             scope: Scope::Section, replace_all: false, expected_count: None, expected_hash: None,
         }]).unwrap();
@@ -89,8 +89,8 @@ proptest! {
             content: Some(format!("{new}\n")),
             ..Edit::default()
         };
-        let p = editant_core::preview::preview("n.md", &source, std::slice::from_ref(&edit)).unwrap();
-        let out = editant_core::preview::apply("n.md", &source, &[edit], &p.token).unwrap();
+        let p = editant::preview::preview("n.md", &source, std::slice::from_ref(&edit)).unwrap();
+        let out = editant::preview::apply("n.md", &source, &[edit], &p.token).unwrap();
         let prefix = conv(&assemble(&bodies[..k]));
         let suffix = conv(&assemble_from(&bodies, k + 1)).trim_start_matches('\u{feff}').to_string();
         prop_assert!(out.starts_with(&prefix), "prefix changed:\n{source:?}\n->\n{out:?}");

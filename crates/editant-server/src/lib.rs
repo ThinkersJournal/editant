@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-//! The editant MCP server: thin rmcp tool wiring over the [`editant_core`] vault.
+//! The editant MCP server: thin rmcp tool wiring over the [`editant`] vault.
 //!
-//! Tool bodies stay thin and call into `editant-core`. Writes are serialized and made
+//! Tool bodies stay thin and call into `editant`. Writes are serialized and made
 //! exclusive with reads by an in-process readers-writer lock; reads run
 //! concurrently.
 
@@ -24,7 +24,7 @@ pub mod vault_path;
 
 use std::sync::Arc;
 
-use editant_core::Vault;
+use editant::Vault;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{ServerCapabilities, ServerConfig};
 use rmcp::{ServerHandler, tool_handler};

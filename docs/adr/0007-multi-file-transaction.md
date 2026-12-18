@@ -20,7 +20,7 @@ fixes it: an interrupted batch rolls back to **no effect**.
 ## Decision
 
 We will implement a **write-ahead undo journal with rename-based backups**, in
-`editant-core::transaction`, operating through the vault's `cap-std` `Dir`. Internal
+`editant::transaction`, operating through the vault's `cap-std` `Dir`. Internal
 state lives in a hidden `.editant/` directory under the vault root (journal,
 backups, trash), excluded from listings.
 

@@ -19,15 +19,15 @@ pub struct VaultPath(pub Vec<String>);
 impl VaultPath {
     /// The `/`-joined vault-relative path the core operates on; `""` for the
     /// root. Fails with `SEGMENT` on an invalid segment.
-    pub fn rel(&self) -> editant_core::Result<String> {
-        editant_core::join_segments(&self.0)
+    pub fn rel(&self) -> editant::Result<String> {
+        editant::join_segments(&self.0)
     }
 
     /// From a core path. The root `""` and a directory's trailing `/` add no
     /// segment.
     #[must_use]
     pub fn from_rel(rel: &str) -> Self {
-        Self(editant_core::split_rel(rel))
+        Self(editant::split_rel(rel))
     }
 
     /// The key two spellings of one path share: a batch that names a note in
@@ -37,7 +37,7 @@ impl VaultPath {
         Self(
             self.0
                 .iter()
-                .map(|seg| editant_core::text::nfc(seg).into_owned())
+                .map(|seg| editant::text::nfc(seg).into_owned())
                 .collect(),
         )
     }
@@ -74,14 +74,14 @@ impl From<String> for VaultPath {
 #[cfg(test)]
 impl PartialEq<&str> for VaultPath {
     fn eq(&self, other: &&str) -> bool {
-        self.0 == editant_core::split_rel(other)
+        self.0 == editant::split_rel(other)
     }
 }
 
 #[cfg(test)]
 impl PartialEq<str> for VaultPath {
     fn eq(&self, other: &str) -> bool {
-        self.0 == editant_core::split_rel(other)
+        self.0 == editant::split_rel(other)
     }
 }
 
@@ -107,6 +107,6 @@ mod tests {
     #[test]
     fn a_separator_in_a_segment_is_a_segment_error() {
         let p = VaultPath(vec!["research".into(), "I/O terms.md".into()]);
-        assert_eq!(p.rel().unwrap_err().code, editant_core::Code::Segment);
+        assert_eq!(p.rel().unwrap_err().code, editant::Code::Segment);
     }
 }

@@ -63,7 +63,7 @@ content writes and the traversal jail.
 - Positive: traversal is impossible by construction (kernel-enforced), not merely
   checked — the strongest guarantee available, with no TOCTOU window; the
   not-yet-existing create target is handled natively; atomic writes prevent torn
-  files. The jail is a small, central choke point in `editant-core::vault`.
+  files. The jail is a small, central choke point in `editant::vault`.
 - Negative: all vault I/O must go through the `Dir` capability rather than ambient
   `std::fs` paths — a deliberate, one-time architectural constraint. `cap-std`
   containment is strongest on Linux (`openat2`); other platforms use a careful

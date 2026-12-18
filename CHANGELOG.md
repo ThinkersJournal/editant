@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Breaking (not yet released to crates.io): the library crate `editant-core` is renamed `editant` (Rust path `editant_core` becomes `editant`, directory `crates/editant`); the program crate stays `editant-server`. Update `editant-core = ...` in a Cargo.toml to `editant = ...`.
+
 ## 0.2.16 - 2026-12-18 (allocated by pm-assist; fix and tests, not breaking)
 
 - `set_property` / `remove_property` (and so `edit_properties`): keys written with an escape or quotes (`"a\tb"`, a BOM, `'it''s'`) or with a leading dash (`-a`) are now found by both. A key the scanner cannot locate (an explicit `? key` entry) is refused with `FRONTMATTER_PARSE`, naming the key and saying nothing was changed.

@@ -3,7 +3,7 @@
 
 use std::net::SocketAddr;
 
-use editant_core::Vault;
+use editant::Vault;
 use editant_server::EditantServer;
 use editant_server::config::HttpConfig;
 
@@ -26,7 +26,7 @@ async fn spawn_with_root(token: Option<&str>) -> (SocketAddr, std::path::PathBuf
 /// on disk.
 async fn spawn_opened(
     token: Option<&str>,
-    open: fn(&std::path::Path) -> editant_core::Result<Vault>,
+    open: fn(&std::path::Path) -> editant::Result<Vault>,
 ) -> (SocketAddr, std::path::PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().to_path_buf();

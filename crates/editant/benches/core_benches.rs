@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 //! Hot-path benchmarks: parse, content-hash, frontmatter splice, section patch.
 //!
-//! Run with `CRITERION_HOME=$PWD/.local/bench cargo bench -p editant-core` so reports
+//! Run with `CRITERION_HOME=$PWD/.local/bench cargo bench -p editant` so reports
 //! land in the git-ignored `.local/` directory.
 
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use editant_core::{Document, Edit, Operation, Scope, frontmatter, patch};
+use editant::{Document, Edit, Operation, Scope, frontmatter, patch};
 
 fn sample_note(sections: usize) -> String {
     let mut s = String::from("---\ntitle: Sample\ntags:\n  - a\n  - b\n---\n");

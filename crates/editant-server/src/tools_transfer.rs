@@ -14,7 +14,7 @@ use rmcp::schemars::JsonSchema;
 use rmcp::{ErrorData, tool, tool_router};
 use serde::{Deserialize, Serialize};
 
-use editant_core::text::nfc;
+use editant::text::nfc;
 
 use crate::EditantServer;
 use crate::oauth::{
@@ -233,7 +233,7 @@ mod tests {
     #[tokio::test]
     async fn a_read_only_vault_grants_no_write() {
         let dir = tempfile::tempdir().unwrap();
-        let server = EditantServer::new(editant_core::Vault::open_read_only(dir.path()).unwrap());
+        let server = EditantServer::new(editant::Vault::open_read_only(dir.path()).unwrap());
         let parts = axum::http::Request::new(()).into_parts().0;
         let Err(err) = server
             .provision_transfer(

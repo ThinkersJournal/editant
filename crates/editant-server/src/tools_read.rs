@@ -5,8 +5,8 @@
 //! sinking its siblings. They acquire the read guard for the duration of their
 //! vault reads ([ADR-0008](../../../docs/adr/0008-concurrency-and-isolation.md)).
 
-use editant_core::section::Scope;
-use editant_core::{Document, Vault, frontmatter};
+use editant::section::Scope;
+use editant::{Document, Vault, frontmatter};
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::schemars::JsonSchema;
 use rmcp::{ErrorData, tool, tool_router};
@@ -99,7 +99,7 @@ fn read_one_note(
 ) -> NoteRead {
     let raw = match path.rel().and_then(|rel| vault.read_note(&rel)) {
         Ok(raw) => raw,
-        Err(e) if e.code == editant_core::Code::NotFound => {
+        Err(e) if e.code == editant::Code::NotFound => {
             return NoteRead {
                 path: path.clone(),
                 exists: Some(false),
@@ -119,7 +119,7 @@ fn read_one_note(
         }
     };
 
-    let normalized = editant_core::text::normalize_newlines(&raw).into_owned();
+    let normalized = editant::text::normalize_newlines(&raw).into_owned();
     let content = include_body.then(|| {
         Document::parse(&normalized)
             .whole_body_span()
@@ -187,7 +187,7 @@ pub struct NoteOutline {
 /// (the source is LF-normalized before parsing), so row starts are fully
 /// emitter-controlled: heading rows begin with a digit, address rows with
 /// `↳` — disjoint prefixes, titles verbatim to end of line, no escaping.
-fn render_outline(entries: &[editant_core::OutlineEntry]) -> String {
+fn render_outline(entries: &[editant::OutlineEntry]) -> String {
     let width = entries
         .iter()
         .map(|e| e.line)
@@ -220,7 +220,7 @@ fn render_outline(entries: &[editant_core::OutlineEntry]) -> String {
 fn read_one_outline(vault: &Vault, path: &VaultPath) -> NoteOutline {
     match path.rel().and_then(|rel| vault.read_note(&rel)) {
         Ok(raw) => {
-            let normalized = editant_core::text::normalize_newlines(&raw).into_owned();
+            let normalized = editant::text::normalize_newlines(&raw).into_owned();
             let outline = render_outline(&Document::parse(&normalized).outline());
             NoteOutline {
                 path: path.clone(),
@@ -229,7 +229,7 @@ fn read_one_outline(vault: &Vault, path: &VaultPath) -> NoteOutline {
                 error: None,
             }
         }
-        Err(e) if e.code == editant_core::Code::NotFound => NoteOutline {
+        Err(e) if e.code == editant::Code::NotFound => NoteOutline {
             path: path.clone(),
             exists: Some(false),
             outline: None,
@@ -312,7 +312,7 @@ fn read_one_section(vault: &Vault, t: &SectionTarget) -> SectionRead {
 
     let raw = match t.path.rel().and_then(|rel| vault.read_note(&rel)) {
         Ok(raw) => raw,
-        Err(e) if e.code == editant_core::Code::NotFound => return base,
+        Err(e) if e.code == editant::Code::NotFound => return base,
         // A non-absence failure (e.g. TRAVERSAL): existence is unknown and the
         // reason must not be swallowed.
         Err(e) => {
@@ -323,7 +323,7 @@ fn read_one_section(vault: &Vault, t: &SectionTarget) -> SectionRead {
             };
         }
     };
-    let normalized = editant_core::text::normalize_newlines(&raw).into_owned();
+    let normalized = editant::text::normalize_newlines(&raw).into_owned();
     let doc = Document::parse(&normalized);
 
     // `Ok(None)` = the root; `Ok(Some(i))` = a resolved heading; `Err` keeps the

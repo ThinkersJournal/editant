@@ -48,7 +48,7 @@ upstream's.
 
 ### What changed
 
-- Names: `md-core`, `md-server` and `md-mcp` became `editant-core`, `editant-server` and `editant`, in paths, code and text.
+- Names: `md-core`, `md-server` and `md-mcp` became `editant`, `editant-server` and `editant`, in paths, code and text.
 - An `SPDX-License-Identifier: MIT` line was added to the `.rs` files, and `cargo fmt` was run.
 - `tests/e2e/` was updated to send ADR-0029 segment-array paths. At the commit above it still sends string paths and
   fails against upstream's own server.
@@ -114,22 +114,22 @@ upstream's.
 
 **Renamed (upstream path in brackets) and changed** (41):
 
-- `crates/editant-core/Cargo.toml` [`crates/md-core/Cargo.toml`]
-- `crates/editant-core/benches/core_benches.rs` [`crates/md-core/benches/core_benches.rs`]
-- `crates/editant-core/src/document.rs` [`crates/md-core/src/document.rs`]
-- `crates/editant-core/src/error.rs` [`crates/md-core/src/error.rs`]
-- `crates/editant-core/src/frontmatter.rs` [`crates/md-core/src/frontmatter.rs`]
-- `crates/editant-core/src/lib.rs` [`crates/md-core/src/lib.rs`]
-- `crates/editant-core/src/links.rs` [`crates/md-core/src/links.rs`]
-- `crates/editant-core/src/listing.rs` [`crates/md-core/src/listing.rs`]
-- `crates/editant-core/src/patch.rs` [`crates/md-core/src/patch.rs`]
-- `crates/editant-core/src/path.rs` [`crates/md-core/src/path.rs`]
-- `crates/editant-core/src/relink.rs` [`crates/md-core/src/relink.rs`]
-- `crates/editant-core/src/replace.rs` [`crates/md-core/src/replace.rs`]
-- `crates/editant-core/src/section.rs` [`crates/md-core/src/section.rs`]
-- `crates/editant-core/src/text.rs` [`crates/md-core/src/text.rs`]
-- `crates/editant-core/src/transaction.rs` [`crates/md-core/src/transaction.rs`]
-- `crates/editant-core/src/vault.rs` [`crates/md-core/src/vault.rs`]
+- `crates/editant/Cargo.toml` [`crates/md-core/Cargo.toml`]
+- `crates/editant/benches/core_benches.rs` [`crates/md-core/benches/core_benches.rs`]
+- `crates/editant/src/document.rs` [`crates/md-core/src/document.rs`]
+- `crates/editant/src/error.rs` [`crates/md-core/src/error.rs`]
+- `crates/editant/src/frontmatter.rs` [`crates/md-core/src/frontmatter.rs`]
+- `crates/editant/src/lib.rs` [`crates/md-core/src/lib.rs`]
+- `crates/editant/src/links.rs` [`crates/md-core/src/links.rs`]
+- `crates/editant/src/listing.rs` [`crates/md-core/src/listing.rs`]
+- `crates/editant/src/patch.rs` [`crates/md-core/src/patch.rs`]
+- `crates/editant/src/path.rs` [`crates/md-core/src/path.rs`]
+- `crates/editant/src/relink.rs` [`crates/md-core/src/relink.rs`]
+- `crates/editant/src/replace.rs` [`crates/md-core/src/replace.rs`]
+- `crates/editant/src/section.rs` [`crates/md-core/src/section.rs`]
+- `crates/editant/src/text.rs` [`crates/md-core/src/text.rs`]
+- `crates/editant/src/transaction.rs` [`crates/md-core/src/transaction.rs`]
+- `crates/editant/src/vault.rs` [`crates/md-core/src/vault.rs`]
 - `crates/editant-server/Cargo.toml` [`crates/md-server/Cargo.toml`]
 - `crates/editant-server/src/api.rs` [`crates/md-server/src/api.rs`]
 - `crates/editant-server/src/cjk_fold.rs` [`crates/md-server/src/cjk_fold.rs`]
