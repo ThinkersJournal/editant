@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.10 - 2026-12-18 (allocated by pm-assist; byte-preservation fix, not breaking)
 
 - `edit_sections`, `replace_text` and `edit_properties` now keep a note's CRLF line endings and BOM (only the edited text changes) and refuse a note with mixed endings (code `ENCODING`), like `apply_sections`. `restore_eol` and `refuse_mixed_endings` are public in `editant_core::text`.
 
