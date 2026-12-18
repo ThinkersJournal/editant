@@ -618,7 +618,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "editant-core"
-version = "0.2.14"
+version = "0.2.15"
 dependencies = [
  "analysant-core",
  "blake3",
@@ -637,7 +637,7 @@ dependencies = [
 
 [[package]]
 name = "editant-server"
-version = "0.2.14"
+version = "0.2.15"
 dependencies = [
  "aho-corasick",
  "anyhow",

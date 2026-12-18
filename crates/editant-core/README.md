@@ -33,6 +33,14 @@ let err = apply("n.md", "## Plan\n\nsomeone else\n\n## Notes\n\nkeep\n", &[edit]
 assert_eq!(err.code, Code::Stale);
 ```
 
+Notes on the example:
+
+- `preview` and `apply` are pure: they take the note's text and return text, and touch no file. The first argument is only the note's path as a label (relative to your vault root, as you name it); it is bound into the token, so the token for `a.md` is refused for `b.md`. To write the result through a vault use `Vault::apply_sections` (opens a vault on a directory, journals the write, and keeps the AnalysAnt ledger in step when the vault has a `.analysant/` directory).
+- The token binds the note's content (after line-ending normalisation), the edits and the path. `STALE` means one of those changed; preview again.
+- `Edit::heading_path` lists heading titles from the top (`["Plan"]` for `## Plan`). `Operation` is `Replace`, `Append`, `Delete`, `InsertBefore`, `InsertAfter`, `Rename` or `Move`; `Scope::Body` is the lead text only, `Scope::Section` includes subsections. Full field list: the `Edit` type on docs.rs.
+- `p.diff` is a plain line diff: `-` removed, `+` added, no headers. `preview` fails with a list of per-edit errors; `apply` fails with an `Error` that has `.code` and `.message`.
+- The AnalysAnt ledger writer uses the `analysant-core` crate, which is therefore a dependency.
+
 Line endings: CRLF and a BOM are kept (only the edited text changes) and a note with mixed endings is refused.
 
 ## Licence

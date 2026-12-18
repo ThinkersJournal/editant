@@ -334,6 +334,149 @@ fn verify_remove(original: &str, result: &str, key: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+
+    // The post-write guards (`verify_set`, `verify_remove`): a value whose continuation lines are not indented
+    // is not recognised by the line scanner, so the edit would leave broken YAML. The guard refuses it.
+    #[test]
+    fn a_value_continued_on_unindented_lines_is_refused_by_set_and_remove_not_written_broken() {
+        for src in [
+            "---\na: [1,\n2]\nb: 3\n---\nx\n",
+            "---\na: \"x\ny\"\nb: 3\n---\nx\n",
+        ] {
+            assert_eq!(
+                set_property(src, "a", &json!("v")).unwrap_err().code,
+                Code::FrontmatterParse,
+                "{src:?}"
+            );
+            assert_eq!(
+                remove_property(src, "a").unwrap_err().code,
+                Code::FrontmatterParse,
+                "{src:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn setting_a_key_the_scanner_cannot_recognise_is_refused_not_written_twice() {
+        // The existing key is written with an escape (`"a\\tb"`), so it is not found and a second copy would
+        // follow; the guard refuses instead of leaving a duplicate key.
+        let src = "---\n\"a\\tb\": 1\nb: 3\n---\nx\n";
+        assert_eq!(
+            set_property(src, "a\tb", &json!("v")).unwrap_err().code,
+            Code::FrontmatterParse
+        );
+        let src = "---\n-a: 1\nb: 3\n---\nx\n";
+        assert_eq!(
+            set_property(src, "-a", &json!("v")).unwrap_err().code,
+            Code::FrontmatterParse
+        );
+    }
+
+    // --- found by the cargo-mutants run of 2026-12-18 (docs/MUTATION-RECORD.md) ---
+
+    #[test]
+    fn with_frontmatter_writes_exactly_one_newline_after_the_yaml() {
+        assert_eq!(
+            with_frontmatter("body\n", &json!({"a": 1})).unwrap(),
+            "---\na: 1\n---\nbody\n"
+        );
+    }
+
+    #[test]
+    fn setting_one_key_keeps_the_other_lines_and_the_blank_line_before_the_next_key() {
+        let src = "---\na: 1\nb: 2\n---\nbody\n";
+        assert_eq!(
+            set_property(src, "a", &json!(3)).unwrap(),
+            "---\na: 3\nb: 2\n---\nbody\n"
+        );
+        let src = "---\na:\n  - x\n\nb: 2\n---\nbody\n";
+        assert_eq!(
+            set_property(src, "a", &json!("y")).unwrap(),
+            "---\na: \"y\"\n\nb: 2\n---\nbody\n"
+        );
+    }
+
+    #[test]
+    fn a_flush_left_list_belongs_to_its_key_and_goes_with_it() {
+        let src = "---\ntags:\n- a\n- b\nz: 1\n---\nbody\n";
+        assert_eq!(
+            remove_property(src, "tags").unwrap(),
+            "---\nz: 1\n---\nbody\n"
+        );
+        assert_eq!(
+            set_property(src, "tags", &json!("t")).unwrap(),
+            "---\ntags: t\nz: 1\n---\nbody\n"
+        );
+    }
+
+    #[test]
+    fn a_blank_line_inside_a_list_value_does_not_end_the_value() {
+        let src = "---\ntags:\n  - a\n\n  - b\nnext: 1\n---\nbody\n";
+        assert_eq!(
+            remove_property(src, "tags").unwrap(),
+            "---\nnext: 1\n---\nbody\n"
+        );
+    }
+
+    #[test]
+    fn a_nested_key_with_the_same_name_is_not_the_top_level_key() {
+        let src = "---\nmeta:\n  title: nested\ntitle: top\n---\nbody\n";
+        assert_eq!(
+            set_property(src, "title", &json!("new")).unwrap(),
+            "---\nmeta:\n  title: nested\ntitle: new\n---\nbody\n"
+        );
+        let src = "---\nlist:\n- title: item\n---\nbody\n";
+        assert_eq!(
+            set_property(src, "title", &json!("t")).unwrap(),
+            "---\nlist:\n- title: item\ntitle: t\n---\nbody\n"
+        );
+    }
+
+    #[test]
+    fn a_quoted_key_matches_only_its_own_name() {
+        let src = "---\n\"a\": 1\n\"b\": 2\n---\nbody\n";
+        assert_eq!(
+            set_property(src, "c", &json!(3)).unwrap(),
+            "---\n\"a\": 1\n\"b\": 2\nc: 3\n---\nbody\n"
+        );
+        assert_eq!(
+            remove_property(src, "b").unwrap(),
+            "---\n\"a\": 1\n---\nbody\n"
+        );
+    }
+
+    #[test]
+    fn a_key_followed_by_a_key_with_a_block_value_does_not_swallow_it() {
+        let src = "---\na: 1\nb:\n  - x\n---\nbody\n";
+        assert_eq!(
+            remove_property(src, "a").unwrap(),
+            "---\nb:\n  - x\n---\nbody\n"
+        );
+        let src = "---\na: 1\nb: 2\n---\nbody\n";
+        assert_eq!(remove_property(src, "a").unwrap(), "---\nb: 2\n---\nbody\n");
+    }
+
+    #[test]
+    fn broken_yaml_is_refused_even_when_the_key_to_remove_is_absent() {
+        let src = "---\na: [1\n---\nbody\n";
+        assert_eq!(
+            remove_property(src, "zzz").unwrap_err().code,
+            Code::FrontmatterParse
+        );
+    }
+
+    #[test]
+    fn broken_yaml_is_refused_by_set_and_remove_with_a_parse_error() {
+        let src = "---\na: [1\n---\nbody\n";
+        assert_eq!(
+            set_property(src, "b", &json!(1)).unwrap_err().code,
+            Code::FrontmatterParse
+        );
+        assert_eq!(
+            remove_property(src, "a").unwrap_err().code,
+            Code::FrontmatterParse
+        );
+    }
     use super::*;
     use serde_json::json;
 
