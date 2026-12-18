@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `apply_sections` in an AnalysAnt project now creates `.analysant/ledger.lock` exclusively (after the vault lock) for the whole read, merge and write, and removes it last, as the AnalysAnt ledger-writer rule requires. If the file exists it refuses at once with `CONFLICT` naming the file; a lock left by a crashed writer is never removed automatically. `Vault::ledger_lock` is new.
+
 ## 0.2.12 - 2026-12-18 (allocated by pm-assist; first-release preparation, no behaviour change, not breaking)
 
 - First-release preparation, no behaviour change: package metadata and a README for both crates; `editant-server` names `editant-core` by version as well as path; `rust-version` is 1.89, measured (CI job `msrv (1.89)`); rustdoc builds without warnings (CI job `rustdoc-and-package-list`); the licence files and the upstream notice ship in each crate; unused workspace dependencies `insta` and `memchr` removed; the README is checked by tests (`editant-core` doctest, `editant-server/tests/readme.rs`). The licence stays `MIT` (see `docs/FIRST-RELEASE.md`).

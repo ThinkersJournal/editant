@@ -44,6 +44,18 @@ pub struct Vault {
     read_only: bool,
 }
 
+/// RAII guard for `.analysant/ledger.lock`: the file is removed when the guard drops, on success and on every
+/// error path. A crash leaves it behind on purpose (see [`Vault::ledger_lock`]).
+pub struct LedgerLock {
+    dir: cap_std::fs::Dir,
+}
+
+impl Drop for LedgerLock {
+    fn drop(&mut self) {
+        let _ = self.dir.remove_file(crate::ledger_write::LEDGER_LOCK_PATH);
+    }
+}
+
 /// RAII guard for the cross-process vault lock; the OS lock is released when
 /// the guard (and its file handle) drops.
 pub struct VaultLock {
@@ -417,6 +429,37 @@ impl Vault {
         file.lock()
             .map_err(|e| Error::io(format!("lock {LOCK_FILE}: {e}")))?;
         Ok(VaultLock { _file: file })
+    }
+
+    /// Create `.analysant/ledger.lock` exclusively (AnalysAnt ledger-writer rule 4), or refuse at once.
+    ///
+    /// Taken after the vault lock, always in that order. It never waits: if the file exists, another writer
+    /// holds the ledger or a crashed writer left it, and the answer is a [`Code::Conflict`] naming the file.
+    /// A stale lock is never deleted automatically; whoever sees the message removes it once no writer runs.
+    pub fn ledger_lock(&self) -> Result<LedgerLock> {
+        let mut opts = cap_std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        match self
+            .root
+            .open_with(crate::ledger_write::LEDGER_LOCK_PATH, &opts)
+        {
+            Ok(_) => Ok(LedgerLock {
+                dir: self
+                    .root
+                    .try_clone()
+                    .map_err(|e| Error::io(format!("ledger lock: {e}")))?,
+            }),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                Err(Error::conflict(format!(
+                    "{} exists: another writer holds the ledger, or a crashed writer left it; refusing (it is never removed automatically: delete it once no writer is running)",
+                    crate::ledger_write::LEDGER_LOCK_PATH
+                )))
+            }
+            Err(e) => Err(Error::io(format!(
+                "create {}: {e}",
+                crate::ledger_write::LEDGER_LOCK_PATH
+            ))),
+        }
     }
 
     /// Create a new note, refusing to overwrite an existing target unless

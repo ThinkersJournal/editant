@@ -23,6 +23,10 @@ pub const LEDGER_DIR: &str = ".analysant";
 /// Where the ledger lives, relative to the vault root (analysant `ledger_file::LEDGER_PATH`).
 pub const LEDGER_PATH: &str = ".analysant/ledger.jsonl";
 
+/// The writer lock (analysant LEDGER-WRITER-CONFORMANCE rule 4): created exclusively by a writer for the whole
+/// read, merge, write, rename; removed last. A writer that cannot create it refuses.
+pub const LEDGER_LOCK_PATH: &str = ".analysant/ledger.lock";
+
 /// How alike two claims must be to count as one claim edited, as a share of 1000. **400**: AnalysAnt's stated
 /// default (`docs/PERMILLE-PILOT.md`, "Stated default"; its pilot says to err high only within 400-600, because
 /// 600 and up loses links: 700 lost 49 of 73). Answered by the analysant lane 2026-12-17. Changing it changes
