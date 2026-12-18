@@ -905,7 +905,9 @@ mod tests {
             .await
             .with_sync_interval(std::time::Duration::from_millis(100));
 
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        // Polls every 50 ms; fails only after 30 s. Each sync spawns git, which is slow on a loaded Windows box
+        // (observed once, 2026-12-18, failing a 10 s deadline under load; 6.7 s alone).
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         while !vault_dir.join("from-remote.md").exists() {
             assert!(
                 std::time::Instant::now() < deadline,
