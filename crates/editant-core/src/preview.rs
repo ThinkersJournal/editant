@@ -11,7 +11,7 @@
 
 use crate::error::{Code, Error};
 use crate::patch::{BatchError, Edit, patch_sections};
-use crate::text::normalize_newlines;
+use crate::text::{normalize_newlines, refuse_mixed_endings, restore_eol};
 
 const PREFIX: &str = "pv1-";
 
@@ -57,41 +57,6 @@ fn line_diff(before: &str, after: &str) -> String {
         out.push_str(l);
     }
     out
-}
-
-/// Put back the line endings and BOM that `normalize_newlines` removed, so that a write changes only the
-/// edited text. A note whose every line break is CRLF gets CRLF back; a note with a BOM keeps it. Mixed
-/// endings never get here ([`refuse_mixed_endings`]).
-fn restore_eol(source: &str, text: String) -> String {
-    let (bom, body) = match source.strip_prefix('\u{feff}') {
-        Some(rest) => ("\u{feff}", rest),
-        None => ("", source),
-    };
-    let crlf = body.matches("\r\n").count();
-    let uniform_crlf =
-        crlf > 0 && body.matches('\n').count() == crlf && body.matches('\r').count() == crlf;
-    let text = if uniform_crlf {
-        text.replace('\n', "\r\n")
-    } else {
-        text
-    };
-    format!("{bom}{text}")
-}
-
-/// Refuse a note whose line endings are mixed (CRLF with bare LF, or any lone CR): a write could not keep
-/// every byte outside the edit identical, and we refuse rather than change bytes the edit never touched.
-fn refuse_mixed_endings(source: &str) -> Result<(), Error> {
-    let body = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let crlf = body.matches("\r\n").count();
-    let cr = body.matches('\r').count();
-    let lf = body.matches('\n').count();
-    if cr != crlf || (crlf > 0 && lf != crlf) {
-        return Err(Error::new(
-            Code::Encoding,
-            "the note has mixed line endings (CRLF with LF, or a lone CR); preview and apply refuse it so no byte outside the edit changes. Make the endings uniform first",
-        ));
-    }
-    Ok(())
 }
 
 /// Compute the result of `edits` on `source` without writing, bound to `path` and to these bytes.

@@ -43,6 +43,33 @@ fn assemble(bodies: &[String]) -> String {
 }
 
 proptest! {
+    /// `replace_text` and `set_property`, as the tools use them (patch, then restore the note's endings), keep
+    /// every byte outside the edit on LF, CRLF and BOM+CRLF notes.
+    #[test]
+    fn replace_text_and_set_property_keep_line_endings_and_bom(
+        bodies in doc_parts(), crlf in any::<bool>(), bom in any::<bool>(),
+    ) {
+        use editant_core::text::restore_eol;
+        let conv = |s: &str| {
+            let t = if crlf { s.replace('\n', "\r\n") } else { s.to_string() };
+            if bom { format!("\u{feff}{t}") } else { t }
+        };
+        let source = conv(&format!("---\nk: 1\n---\n{}", assemble(&bodies)));
+        let out = restore_eol(&source, set_property(&source, "z", &json!(2)).unwrap());
+        let tail = conv(&assemble(&bodies)).trim_start_matches('\u{feff}').to_string();
+        prop_assert!(out.ends_with(&tail), "{out:?}");
+        prop_assert!(out.contains("z: 2"));
+        prop_assert_eq!(out.starts_with('\u{feff}'), bom);
+        prop_assert_eq!(out.contains('\r'), crlf);
+        if crlf { prop_assert_eq!(out.matches('\n').count(), out.matches("\r\n").count()); }
+        let (r, _) = editant_core::replace_text(&source, &[editant_core::Replacement {
+            find: "## s0".into(), replace: "## S0".into(), heading_path: vec![], occurrence: None,
+            scope: Scope::Section, replace_all: false, expected_count: None, expected_hash: None,
+        }]).unwrap();
+        let r = restore_eol(&source, r);
+        prop_assert_eq!(r, source.replacen("## s0", "## S0", 1));
+    }
+
     /// Through `preview` + `apply`, on LF, CRLF and BOM+CRLF notes, only the edited section's bytes change:
     /// everything before it and after it is identical to the original bytes.
     #[test]
