@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.14 - 2026-12-18 (allocated by pm-assist; docs, dependency and test changes, not breaking)
 
 - Docs only: `docs/tool_spec.md` describes `preview_sections` / `apply_sections`; README status line corrected; UPGRADING covers 0.2.3 to 0.2.13; ROADMAP rows 5 and the ledger writer marked done.
 - Dependencies: rmcp 3.15 to 3.16 (no EditAnt API change). CI: `portfolio` workflow repinned to CodeRipper main 28e8dec6 (was v0.52.4).
