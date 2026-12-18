@@ -111,9 +111,9 @@ module's `tests`): `with_frontmatter_writes_exactly_one_newline_after_the_yaml`,
 `a_nested_key_with_the_same_name_is_not_the_top_level_key`, `a_quoted_key_matches_only_its_own_name`,
 `a_key_followed_by_a_key_with_a_block_value_does_not_swallow_it`,
 `broken_yaml_is_refused_by_set_and_remove_with_a_parse_error`,
-`broken_yaml_is_refused_even_when_the_key_to_remove_is_absent`. After them: 19 missed became 14, then, re-running
-`key_extent`, `validate_block`, `inner_text` and `next_nonblank_is_continuation` (38 mutants): 25 caught, 3 timeouts
-(`+=` in the `key_extent` loop: an endless loop, counted as caught by the timeout), **10 missed**. Those, by site:
+`broken_yaml_is_refused_even_when_the_key_to_remove_is_absent`. After them 19 missed became 12 (10 in `key_extent`/`next_nonblank_is_continuation`, 2 verify guards); the 10 come from re-running
+`key_extent`, `validate_block`, `inner_text` and `next_nonblank_is_continuation` (38 mutants: 25 caught, 3 timeouts
+(`+=` in the `key_extent` loop: an endless loop, counted as caught by the timeout), **10 missed**; with the two verify guards (not in that re-run, missed in the full run) that is 12. By site:
 
 | Site | Why it survives | Status |
 |---|---|---|
