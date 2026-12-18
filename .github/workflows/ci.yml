@@ -49,6 +49,31 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --locked --release -p editant-server && python3 tests/e2e/run.py --no-build
 
+  msrv:
+    name: msrv (1.89)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install 1.89 --profile minimal
+      - run: cargo +1.89 test --locked --workspace
+
+  docs:
+    name: rustdoc-and-package-list
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace
+      - name: Package contents (both crates; printed so a missing licence file shows)
+        run: |
+          set -eu
+          for c in editant-core editant-server; do
+            cargo package --locked --allow-dirty --list -p "$c" > "/tmp/$c.list"
+            for f in LICENSE-MIT LICENSE-APACHE THIRD-PARTY.md Cargo.toml; do
+              grep -qx "$f" "/tmp/$c.list" || { echo "$c package lacks $f"; exit 1; }
+            done
+            echo "$c: $(wc -l < "/tmp/$c.list") files"
+          done
+
   deny:
     name: cargo-deny
     runs-on: ubuntu-latest

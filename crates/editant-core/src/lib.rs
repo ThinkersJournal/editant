@@ -7,6 +7,10 @@
 //! can be unit-tested without a runtime; the server crate wires these into MCP
 //! tools.
 
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 pub mod document;
 pub mod error;
 pub mod frontmatter;

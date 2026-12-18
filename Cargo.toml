@@ -3,15 +3,20 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.11"
+version = "0.2.12"
 edition = "2024"
-rust-version = "1.100"
+# MSRV 1.89 measured 2026-12-18: the whole suite passes on 1.89 and the locked dependencies fail below it
+# (uuid 1.29.3 on 1.88). rust-toolchain.toml pins the development toolchain; CI job `msrv (1.89)` keeps this honest.
+rust-version = "1.89"
 license = "MIT"
 authors = ["Luke Lee"]
+repository = "https://github.com/ThinkersJournal/editant"
 
 [workspace.dependencies]
 # Internal
-editant-core = { path = "crates/editant-core" }
+# `version` is the published requirement; `path` is used inside the workspace. ^0.2 covers every 0.2.x, so a patch
+# stamp needs no edit here; a 0.3 release must change it (cargo refuses a path crate that no longer satisfies it).
+editant-core = { path = "crates/editant-core", version = "0.2" }
 
 # AnalysAnt ledger writer (SPEC-STEP1 1.9). Exact pin: only content_id/UnitKind/UnitId are the stable surface; the writer flow
 # may change in any 0.n minor, so re-confirm per minor.
@@ -57,7 +62,6 @@ globset = "0.4"
 
 # Search: linear scan with a multi-keyword automaton (ADR-0010)
 aho-corasick = "1"
-memchr = "2"
 
 # Unicode NFC normalization for path / heading comparison
 unicode-normalization = "0.1"
@@ -77,7 +81,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 # Dev / test / bench
 criterion = "0.8"
 tempfile = "3"
-insta = "1"
 proptest = "1"
 
 [workspace.lints.rust]

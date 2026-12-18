@@ -5,6 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
+repository.workspace = true
+description = "MCP server over a Markdown vault: read, search and edit notes by heading, with preview/apply, over stdio or HTTP."
+readme = "../../README.md"
+keywords = ["mcp", "markdown", "obsidian", "notes", "server"]
+categories = ["command-line-utilities", "text-processing"]
 publish = false
 
 [lints]

@@ -4,7 +4,7 @@
 //! [`Vault::commit_batch`] applies a list of [`Op`]s atomically: a write-ahead
 //! undo journal records each step before it mutates, displaced originals are
 //! moved aside by rename, and any failure (or a crash, via
-//! [`Vault::recover_transactions`] at open) rolls the batch back to no effect
+//! `Vault::recover_transactions` at open) rolls the batch back to no effect
 //! ([ADR-0007](../../../docs/adr/0007-multi-file-transaction.md)).
 
 use std::path::Path;

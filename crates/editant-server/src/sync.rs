@@ -20,7 +20,7 @@ use crate::events::EventOp;
 /// dirs to the remote.
 const EXCLUDE_LINES: &[&str] = &[".editant/", ".*/"];
 
-/// Ensure the [`EXCLUDE_LINES`] are present in the vault's git repository, if
+/// Ensure the `EXCLUDE_LINES` are present in the vault's git repository, if
 /// one exists. Written to the repository's `info/exclude` — per-machine state,
 /// unlike the user-owned, replicated `.gitignore`, which is never touched.
 /// Only the missing lines are appended, so an existing repo carrying just the
