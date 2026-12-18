@@ -86,3 +86,16 @@ someone re-saved with CRLF is stale against a token taken on the LF one (the saf
 `crlf_and_lf_sources_share_a_token_and_a_result` (killed by the "hashes raw bytes" mutant above).
 
 Update: `apply` now restores CRLF (and a BOM) on the result when the note was uniformly CRLF, so bytes outside the edit are identical (`bytes_outside_the_edit_are_identical_on_a_crlf_note_with_a_bom`); a note with mixed endings is refused by preview and apply (code ENCODING, test `a_note_with_mixed_endings_is_refused_by_preview_and_apply_and_nothing_is_changed`); proptest `apply_changes_only_the_edited_section_on_lf_crlf_and_bom_notes` covers LF, CRLF and BOM. `edit_sections` and the other tools still write LF.
+
+
+## cargo-mutants on the ledger writer, preview/apply and the endings policy (2026-12-18, Windows)
+
+`cargo mutants -p editant-core --jobs 1 --timeout 120` over `ledger_write.rs`, `preview.rs` and `text.rs`, own target
+directory, at the tree after 0.2.13. First run: 68 mutants, **58 caught, 4 unviable, 6 missed, 0 timeouts**. All six
+survivors were in `text.rs`: `Span::len` (`-` to `+`, hidden because the only test used a span starting at 0),
+`uses_crlf` (all three return-value replacements, no test of its own), and two in `restore_eol` (`&&` to `||`, `>` to
+`>=` on the CRLF count). Tests added: `a_span_away_from_zero_has_its_own_length`,
+`uses_crlf_tells_crlf_lf_and_no_break_apart`, `restore_eol_converts_only_uniform_crlf_notes_and_keeps_the_bom`.
+Second run over `text.rs` (43 mutants): 42 caught, 1 missed: `text.rs:95` `crlf > 0` to `crlf >= 0` in `restore_eol`. I first
+read it as equivalent and was wrong: for a source with no line break the original keeps LF, the mutant would turn
+newlines in the edited text into CRLF. Killed by `restore_eol_leaves_a_note_without_line_breaks_in_lf`. Re-run on `restore_eol` (9 mutants): 9 caught.

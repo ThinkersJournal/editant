@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.13"
+version = "0.2.14"
 edition = "2024"
 # MSRV 1.89 measured 2026-12-18: the whole suite passes on 1.89 and the locked dependencies fail below it
 # (uuid 1.29.3 on 1.88). rust-toolchain.toml pins the development toolchain; CI job `msrv (1.89)` keeps this honest.
@@ -24,7 +24,7 @@ analysant-core = "=0.3.4"
 
 # MCP server. stdio (transport-io) + Streamable HTTP (transport-streamable-http-server,
 # served via axum). See ADR-0002 (original transport choice) and ADR-0013 (HTTP).
-rmcp = { version = "3.15", default-features = false, features = ["server", "macros", "schemars", "transport-io", "transport-streamable-http-server"] }
+rmcp = { version = "3.16", default-features = false, features = ["server", "macros", "schemars", "transport-io", "transport-streamable-http-server"] }
 
 # HTTP transport harness for rmcp's StreamableHttpService (ADR-0013), plus the
 # co-hosted OAuth 2.1 server (ADR-0014). `form`/`query`/`json` are the OAuth

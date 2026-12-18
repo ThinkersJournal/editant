@@ -396,6 +396,14 @@ markdown 상대 링크 `[..](path.md)`는 이동으로 깨질 수 있음 — `up
 ```
 파일·디렉토리 모두 대상(path가 디스크상 디렉토리면 subtree 재귀 삭제). 배치 내 path가 서로 동일·포함관계(디렉토리와 그 하위)면 거부(§4 대상 겹침 금지). 존재하지 않는 path 포함 시 batch 전체 거부(부분 삭제로 인한 모호한 상태 방지). 복구 가능하도록 영구 삭제 대신 trash 이동을 권장(trash 목록·restore 도구, overwrite/edit의 이전 버전 복구 대칭은 **별도 ADR**). 출력(성공): `{ deleted: [path…], trashed_to }` — trash 위치를 함께 줘 복구 경로를 안다.
 
+### preview_sections, apply_sections (token-bound; English summary, normative detail in ADR-0031)
+
+`preview_sections { edits: [...] }` takes the same edit objects as `edit_sections` for **one note per call** and writes nothing. It returns `{ ok, diff, token }`; the token (`pv1-...`, or `pv1l-...` when an AnalysAnt ledger is maintained) binds the note content (hashed after LF normalisation), the edits and the path, and in a ledger vault the ledger content too.
+
+`apply_sections { token, edits: [...] }` takes the same edits plus the token, recomputes, and writes exactly the previewed result, or writes nothing and returns an ordinary tool result `{ ok: false, error: { code: "STALE", message } }` (not a protocol error) when the note, ledger, edits or path changed. A note with mixed line endings is refused with `ENCODING` by both. CRLF and BOM are kept.
+
+In a vault that already has a `.analysant/` directory the AnalysAnt ledger (`.analysant/ledger.jsonl`) is updated in the same journaled transaction as the note, under `.analysant/ledger.lock` (taken after the vault lock; if it exists the call is refused with `CONFLICT` naming the file). Without `.analysant/` no ledger is kept and none is created.
+
 ### sync_vault (조건부 등록 · 단일)
 ```json
 { "properties": {} }

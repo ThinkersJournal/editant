@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.14 - 2026-12-18 (allocated by pm-assist; docs, dependency and test changes, not breaking)
+
+- Docs only: `docs/tool_spec.md` describes `preview_sections` / `apply_sections`; README status line corrected; UPGRADING covers 0.2.3 to 0.2.13; ROADMAP rows 5 and the ledger writer marked done.
+- Dependencies: rmcp 3.15 to 3.16 (no EditAnt API change). CI: `portfolio` workflow repinned to CodeRipper main 28e8dec6 (was v0.52.4).
+- Tests: first cargo-mutants run on the ledger writer, preview/apply and the endings policy (68 mutants, 6 survivors in `text.rs`, killed by new tests); recorded in `docs/MUTATION-RECORD.md`.
+
 ## 0.2.13 - 2026-12-18 (allocated by pm-assist; AnalysAnt ledger lock, not breaking)
 
 - `apply_sections` in an AnalysAnt project now creates `.analysant/ledger.lock` exclusively (after the vault lock) for the whole read, merge and write, and removes it last, as the AnalysAnt ledger-writer rule requires. If the file exists it refuses at once with `CONFLICT` naming the file; a lock left by a crashed writer is never removed automatically. `Vault::ledger_lock` is new. `commit_batch` now refuses a write to the ledger path (`CONFLICT`): only `apply_sections` writes it, under the lock.
