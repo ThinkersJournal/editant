@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.15 - 2026-12-18 (allocated by pm-assist; tests and docs only, not breaking)
 
 - Tests and docs only: first mutation run on `frontmatter.rs` (87 mutants; nine new tests for `set_property`/`remove_property` kill 9 of the 19 survivors, the `verify_set`/`verify_remove` guards among them; the other 10 are argued in `docs/MUTATION-RECORD.md`); the `editant-core` README gains notes from a fresh-eyes trial against the packaged crate.
 
