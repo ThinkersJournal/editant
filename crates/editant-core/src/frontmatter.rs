@@ -335,6 +335,43 @@ fn verify_remove(original: &str, result: &str, key: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
 
+    // The post-write guards (`verify_set`, `verify_remove`): a value whose continuation lines are not indented
+    // is not recognised by the line scanner, so the edit would leave broken YAML. The guard refuses it.
+    #[test]
+    fn a_value_continued_on_unindented_lines_is_refused_by_set_and_remove_not_written_broken() {
+        for src in [
+            "---\na: [1,\n2]\nb: 3\n---\nx\n",
+            "---\na: \"x\ny\"\nb: 3\n---\nx\n",
+        ] {
+            assert_eq!(
+                set_property(src, "a", &json!("v")).unwrap_err().code,
+                Code::FrontmatterParse,
+                "{src:?}"
+            );
+            assert_eq!(
+                remove_property(src, "a").unwrap_err().code,
+                Code::FrontmatterParse,
+                "{src:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn setting_a_key_the_scanner_cannot_recognise_is_refused_not_written_twice() {
+        // The existing key is written with an escape (`"a\\tb"`), so it is not found and a second copy would
+        // follow; the guard refuses instead of leaving a duplicate key.
+        let src = "---\n\"a\\tb\": 1\nb: 3\n---\nx\n";
+        assert_eq!(
+            set_property(src, "a\tb", &json!("v")).unwrap_err().code,
+            Code::FrontmatterParse
+        );
+        let src = "---\n-a: 1\nb: 3\n---\nx\n";
+        assert_eq!(
+            set_property(src, "-a", &json!("v")).unwrap_err().code,
+            Code::FrontmatterParse
+        );
+    }
+
     // --- found by the cargo-mutants run of 2026-12-18 (docs/MUTATION-RECORD.md) ---
 
     #[test]

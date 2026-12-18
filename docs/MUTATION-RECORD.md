@@ -121,7 +121,23 @@ module's `tests`): `with_frontmatter_writes_exactly_one_newline_after_the_yaml`,
 | `key_extent:259:92` `end + 1` to `end - 1` / `end * 1` in `&lines[end + 1..]` | the slice is only searched for its first non-blank line; `end * 1` starts at the blank line itself (skipped), `end - 1` starts one line earlier | **no observable difference found; argued, not proven** |
 | `key_extent:266` `>`, `+`, `267` `-=` (the trailing-blank trim loop) | a blank line is only counted into the extent when the next non-blank line is a continuation, which is counted too, so the extent never ends on a blank and the loop body never runs | **unreachable by construction** (defensive code; deleting it would be the honest fix, not done here) |
 | `274` `next_nonblank_is_continuation -> true` | same: the extra blank lines it admits are removed again by the trim loop | **equivalent given the trim loop** (the two survivors are one fact) |
-| `299` `verify_set`, `315` `verify_remove` -> `Ok(())` | post-write invariant guards; no input is known whose emitted YAML fails to round-trip | **unproven**: needs an input that breaks the emitter; none found |
+| `299` `verify_set`, `315` `verify_remove` -> `Ok(())` | **killed** by `a_value_continued_on_unindented_lines_is_refused_by_set_and_remove_not_written_broken` and `setting_a_key_the_scanner_cannot_recognise_is_refused_not_written_twice` (re-run over these functions: 5 mutants, 5 caught) | killed |
 
 `set_property` itself is now proven by the tests above on: exact output for a plain key, a list value, a flush-left
 list, a blank line inside and after a value, nested and quoted keys, and refusal of broken YAML.
+
+### The guards, and what trying to break them found (pm-ants TASK 2026-12-18)
+
+A corpus run (35 keys, 32 values, set on an absent and an existing key, remove) found inputs the line scanner gets wrong,
+each caught by a guard before anything is written:
+
+- a value continued on **unindented** lines (`a: [1,` then `2]`, or a quoted scalar over two lines): `set_property` and
+  `remove_property` of `a` produce broken YAML, and `verify_set` / `verify_remove` refuse (`FrontmatterParse`);
+- a key whose written form is escaped or odd (`"a\tb"`, a BOM, a newline, a leading `-` as in `-a`): the scanner does not
+  find the existing key, `set_property` would append a second copy, and `verify_set` refuses on the duplicate key.
+
+Both are pinned by tests that fail if the guard is removed. **Findings that stay open (not fixed here, no behaviour
+change in this PR):** (1) the refusals above are correct but the message ("duplicate mapping key") does not say why;
+(2) `remove_property` of such a key (an escaped quoted key, a `? a` explicit key) silently returns the note unchanged
+(`Ok`, no error) although the key exists, because `remove_key` does not find it and nothing checks that. A fix would make
+`is_top_level_key` compare the parsed key, and make remove fail when the key exists in the parsed map but was not found.
