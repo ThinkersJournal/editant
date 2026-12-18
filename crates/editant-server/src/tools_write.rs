@@ -585,7 +585,16 @@ impl EditantServer {
                     }
                     (None, Some(content)) => {
                         let fm = note.frontmatter.clone().unwrap_or(Value::Null);
-                        frontmatter::with_frontmatter(content, &fm).and_then(|text| {
+                        // The note keeps the ending and BOM of the content given; mixed endings are refused.
+                        editant_core::text::refuse_mixed_endings(content)
+                            .and_then(|()| {
+                                frontmatter::with_frontmatter(
+                                    &editant_core::text::normalize_newlines(content),
+                                    &fm,
+                                )
+                            })
+                            .map(|text| editant_core::text::restore_eol(content, text))
+                            .and_then(|text| {
                             if text.len() > MAX_WRITE_BYTES {
                                 return Err(write_size_error("note", text.len()));
                             }
@@ -841,8 +850,23 @@ impl EditantServer {
                 };
             }
         };
-        let combined =
-            editant_core::text::normalize_newlines(&format!("{base}{}", item.content)).into_owned();
+        // Only the appended bytes are new: the note keeps its own CRLF/BOM, and the appended text takes the
+        // note's ending (its own, if the note has no line break yet). Mixed endings are refused.
+        for text in [&base, &item.content] {
+            if let Err(e) = editant_core::text::refuse_mixed_endings(text) {
+                return AppendResult {
+                    path: item.path.clone(),
+                    appended: false,
+                    error: Some(ApiError::from_core(&e)),
+                };
+            }
+        }
+        let crlf = editant_core::text::uses_crlf(&base)
+            .or_else(|| editant_core::text::uses_crlf(&item.content))
+            .unwrap_or(false);
+        let added = editant_core::text::normalize_newlines(&item.content)
+            .replace('\n', if crlf { "\r\n" } else { "\n" });
+        let combined = format!("{base}{added}");
         // Bound the resulting note, so repeated appends can't grow it unbounded.
         if combined.len() > MAX_WRITE_BYTES {
             return AppendResult {
@@ -1882,6 +1906,106 @@ mod tests {
             .0;
         assert_eq!(r.errors[0].code, "ENCODING");
         assert_eq!(raw(&d), mixed.as_bytes());
+    }
+
+    #[tokio::test]
+    async fn append_notes_adds_only_its_bytes_and_in_the_notes_ending() {
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), "\u{feff}# A\r\nline\r\n").unwrap();
+        let r = s
+            .append_notes(Parameters(
+                serde_json::from_value(
+                    json!({"appends": [{"path": ["n.md"], "content": "more\nand more\n"}]}),
+                )
+                .unwrap(),
+            ))
+            .await
+            .unwrap()
+            .0;
+        assert!(r.appended[0].appended, "{:?}", r.appended[0].error);
+        assert_eq!(
+            raw(&d),
+            "\u{feff}# A\r\nline\r\nmore\r\nand more\r\n".as_bytes()
+        );
+        // An LF note stays LF even when the appended text is CRLF.
+        std::fs::write(d.path().join("n.md"), "# A\nline\n").unwrap();
+        let r = s
+            .append_notes(Parameters(
+                serde_json::from_value(
+                    json!({"appends": [{"path": ["n.md"], "content": "more\r\n"}]}),
+                )
+                .unwrap(),
+            ))
+            .await
+            .unwrap()
+            .0;
+        assert!(r.appended[0].appended);
+        assert_eq!(raw(&d), b"# A\nline\nmore\n");
+    }
+
+    #[tokio::test]
+    async fn append_notes_refuses_mixed_endings_in_the_note_or_the_text() {
+        let (d, s) = server(&[("n.md", "x")]);
+        let mixed = "# A\r\nline\n";
+        std::fs::write(d.path().join("n.md"), mixed).unwrap();
+        for content in ["more\n", "a\r\nb\n"] {
+            let r = s
+                .append_notes(Parameters(
+                    serde_json::from_value(
+                        json!({"appends": [{"path": ["n.md"], "content": content}]}),
+                    )
+                    .unwrap(),
+                ))
+                .await
+                .unwrap()
+                .0;
+            assert!(!r.appended[0].appended);
+            assert_eq!(r.appended[0].error.as_ref().unwrap().code, "ENCODING");
+        }
+        assert_eq!(raw(&d), mixed.as_bytes());
+        std::fs::write(d.path().join("n.md"), "# A\n").unwrap();
+        let r = s
+            .append_notes(Parameters(
+                serde_json::from_value(
+                    json!({"appends": [{"path": ["n.md"], "content": "a\r\nb\n"}]}),
+                )
+                .unwrap(),
+            ))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(r.appended[0].error.as_ref().unwrap().code, "ENCODING");
+    }
+
+    #[tokio::test]
+    async fn create_notes_keeps_the_content_ending_and_bom_and_refuses_mixed() {
+        let (d, s) = server(&[("a.md", "x")]);
+        let make = |content: &str| {
+            serde_json::from_value(json!({"notes": [
+                {"path": ["n.md"], "content": content, "frontmatter": {"k": 1}}], "overwrite": true}))
+            .unwrap()
+        };
+        let r = s
+            .create_notes(Parameters(make("# A\r\nbody\r\n")))
+            .await
+            .unwrap()
+            .0;
+        assert!(r.created[0].created, "{:?}", r.created[0].error);
+        assert_eq!(raw(&d), b"---\r\nk: 1\r\n---\r\n# A\r\nbody\r\n");
+        let r = s
+            .create_notes(Parameters(make("# A\nbody\n")))
+            .await
+            .unwrap()
+            .0;
+        assert!(r.created[0].created);
+        assert_eq!(raw(&d), b"---\nk: 1\n---\n# A\nbody\n");
+        let r = s
+            .create_notes(Parameters(make("# A\r\nbody\n")))
+            .await
+            .unwrap()
+            .0;
+        assert!(!r.created[0].created);
+        assert_eq!(r.created[0].error.as_ref().unwrap().code, "ENCODING");
     }
 
     #[tokio::test]

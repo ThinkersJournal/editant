@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.11 - 2026-12-18 (allocated by pm-assist; byte-preservation fix, not breaking)
+
+- `append_notes` no longer rewrites the note it appends to: the existing bytes (CRLF, BOM) stay as they are and the appended text takes the note's line ending. `create_notes` keeps the CRLF/BOM of the content it is given, also around the frontmatter block it adds. Both refuse mixed line endings with `ENCODING`. `editant_core::text::uses_crlf` is new.
+
 ## 0.2.10 - 2026-12-18 (allocated by pm-assist; byte-preservation fix, not breaking)
 
 - `edit_sections`, `replace_text` and `edit_properties` now keep a note's CRLF line endings and BOM (only the edited text changes) and refuse a note with mixed endings (code `ENCODING`), like `apply_sections`. `restore_eol` and `refuse_mixed_endings` are public in `editant_core::text`.

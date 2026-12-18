@@ -101,6 +101,19 @@ pub fn restore_eol(source: &str, text: String) -> String {
     format!("{bom}{text}")
 }
 
+/// The line ending a note uses: `Some(true)` for CRLF, `Some(false)` for LF, `None` when it has no line
+/// break. Meaningful only after [`refuse_mixed_endings`] accepted it.
+#[must_use]
+pub fn uses_crlf(s: &str) -> Option<bool> {
+    if s.contains("\r\n") {
+        Some(true)
+    } else if s.contains('\n') {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// NFC-normalize `s`, borrowing when it is already in NFC.
 #[must_use]
 pub fn nfc(s: &str) -> Cow<'_, str> {
