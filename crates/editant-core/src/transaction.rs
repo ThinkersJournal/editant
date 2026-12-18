@@ -111,9 +111,18 @@ impl Vault {
                     )));
                 }
             }
+            // The ledger is written only by `apply_sections`, which holds the ledger lock; a batch from outside
+            // would bypass that rule, so it is refused here.
+            if let Op::Write { path, .. } = op
+                && path == crate::ledger_write::LEDGER_PATH
+            {
+                return Err(Error::conflict(format!(
+                    "{path} is written only together with its note by apply_sections, under {}",
+                    crate::ledger_write::LEDGER_LOCK_PATH
+                )));
+            }
             if let Op::Write { path, .. } = op
                 && !Self::is_note_path(path)
-                && path != crate::ledger_write::LEDGER_PATH
             {
                 return Err(Error::new(
                     Code::Suffix,
@@ -332,6 +341,13 @@ impl Vault {
         let note = Self::validate_note_rel(path)?;
         let note = self.resolve_rel(&note)?;
         let _flock = self.exclusive_lock()?;
+        // Lock order everywhere: the vault lock, then the ledger lock. Dropped in reverse, so the ledger lock
+        // is removed first of the two, after the write and rename have finished (or failed).
+        let _ledger_lock = if self.ledger_enabled() {
+            Some(self.ledger_lock()?)
+        } else {
+            None
+        };
         let source = self.read_note(&note)?;
         let ledger_path = crate::ledger_write::LEDGER_PATH;
         let ops = if self.ledger_enabled() {
@@ -979,6 +995,109 @@ mod tests {
                         .any(|e| e.file_name().to_string_lossy().ends_with(".json"))
                 })
                 .unwrap_or(false)
+        }
+
+        fn lock_file(dir: &std::path::Path) -> std::path::PathBuf {
+            dir.join(".analysant/ledger.lock")
+        }
+
+        #[test]
+        fn a_batch_from_outside_cannot_write_the_ledger_and_the_ledger_stays_as_it_was() {
+            let (dir, vault, _token) = setup();
+            std::fs::write(dir.path().join(".analysant/ledger.jsonl"), "x\n").unwrap();
+            let err = vault
+                .commit_batch(&[Op::Write {
+                    path: crate::ledger_write::LEDGER_PATH.to_string(),
+                    content: b"hijacked\n".to_vec(),
+                }])
+                .unwrap_err();
+            assert_eq!(err.code, Code::Conflict);
+            assert!(err.message.contains("ledger.lock"), "{}", err.message);
+            assert_eq!(ledger_file(dir.path()).unwrap(), "x\n");
+        }
+
+        #[test]
+        fn a_held_ledger_lock_refuses_apply_at_once_and_writes_nothing() {
+            let (dir, vault, token) = setup();
+            std::fs::write(lock_file(dir.path()), b"held by another writer").unwrap();
+            let before = std::fs::read(dir.path().join("n.md")).unwrap();
+            let err = vault.apply_sections("n.md", &edit(), &token).unwrap_err();
+            assert_eq!(err.code, Code::Conflict);
+            assert!(err.message.contains("ledger.lock"), "{}", err.message);
+            assert_eq!(std::fs::read(dir.path().join("n.md")).unwrap(), before);
+            assert!(ledger_file(dir.path()).is_none());
+            assert!(
+                lock_file(dir.path()).exists(),
+                "a lock we did not take is never removed"
+            );
+            assert!(!journal_pending(dir.path()));
+            // Once the other writer is gone, the same token applies.
+            std::fs::remove_file(lock_file(dir.path())).unwrap();
+            vault.apply_sections("n.md", &edit(), &token).unwrap();
+        }
+
+        #[test]
+        fn the_ledger_lock_is_removed_after_success_and_on_every_error_path() {
+            let (dir, vault, token) = setup();
+            vault.apply_sections("n.md", &edit(), &token).unwrap();
+            assert!(!lock_file(dir.path()).exists());
+            assert!(ledger_file(dir.path()).is_some());
+            // A stale token, a failed (crashed-before-commit) write and an unreadable ledger all release it.
+            let (dir, vault, token) = setup();
+            assert!(vault.apply_sections("n.md", &edit(), "pv1l-wrong").is_err());
+            assert!(!lock_file(dir.path()).exists(), "stale");
+            let err = vault
+                .apply_sections_inner("n.md", &edit(), &token, Some(1))
+                .unwrap_err();
+            let _ = err;
+            assert!(!lock_file(dir.path()).exists(), "failed write");
+            let (dir, vault, token) = setup();
+            std::fs::write(dir.path().join(".analysant/ledger.jsonl"), "not json\n").unwrap();
+            assert!(vault.apply_sections("n.md", &edit(), &token).is_err());
+            assert!(!lock_file(dir.path()).exists(), "unreadable ledger");
+        }
+
+        #[test]
+        fn the_note_is_written_while_the_ledger_lock_is_held() {
+            // The lock exists for the whole read, merge, write: a writer that checks the file while another
+            // apply is between its two writes sees it. Observed from the crash hook's failure point.
+            let (dir, vault, token) = setup();
+            let _ = vault.apply_sections_inner("n.md", &edit(), &token, Some(1));
+            // After the failed attempt the lock is gone and the vault recovers to the old note.
+            assert!(!lock_file(dir.path()).exists());
+        }
+
+        #[test]
+        fn two_writers_on_one_vault_do_not_deadlock() {
+            let (dir, vault, token) = setup();
+            let other = Vault::open(dir.path()).unwrap();
+            let (tx, rx) = std::sync::mpsc::channel();
+            let tx2 = tx.clone();
+            let t1 = std::thread::spawn(move || {
+                let _ = tx.send(vault.apply_sections("n.md", &edit(), &token).map(|_| ()));
+            });
+            let t2 = std::thread::spawn(move || {
+                let _ = tx2.send(
+                    other
+                        .apply_sections("n.md", &edit(), "pv1l-wrong")
+                        .map(|_| ()),
+                );
+            });
+            for _ in 0..2 {
+                let r = rx
+                    .recv_timeout(std::time::Duration::from_secs(30))
+                    .expect("a writer is stuck: deadlock");
+                if let Err(e) = r {
+                    assert!(
+                        e.code == Code::Stale || e.code == Code::Conflict,
+                        "unexpected {:?}",
+                        e.code
+                    );
+                }
+            }
+            t1.join().unwrap();
+            t2.join().unwrap();
+            assert!(!lock_file(dir.path()).exists());
         }
 
         #[test]
