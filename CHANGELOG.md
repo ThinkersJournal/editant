@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tests and docs only: first mutation run on `frontmatter.rs` (87 mutants; nine new tests for `set_property`/`remove_property` kill 15 of the 19 survivors; the rest are argued in `docs/MUTATION-RECORD.md`); the `editant-core` README gains notes from a fresh-eyes trial against the packaged crate.
+
 ## 0.2.14 - 2026-12-18 (allocated by pm-assist; docs, dependency and test changes, not breaking)
 
 - Docs only: `docs/tool_spec.md` describes `preview_sections` / `apply_sections`; README status line corrected; UPGRADING covers 0.2.3 to 0.2.13; ROADMAP rows 5 and the ledger writer marked done.

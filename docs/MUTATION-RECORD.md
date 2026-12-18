@@ -31,7 +31,7 @@ against a break proves less than one that did. No `cargo-mutants` run exists; th
 | 2026-12-17 | same | `ledger_enabled` always false | 4 failed |
 | 2026-12-17 | same | plain (no-ledger) apply skips the token check | 2 failed |
 | 2026-12-17 | `crates/editant-core/tests/preview.rs` | `preview` hashes the raw (CRLF) note instead of the LF-normalised one | 1 failed (`crlf_and_lf_sources_share_a_token_and_a_result`) |
-| 2026-12-17 | `set_property_preserves_other_lines` (same file) | none tried | **unproven** |
+| 2026-12-17 | `set_property_preserves_other_lines` (same file) | none tried | **see "cargo-mutants on frontmatter.rs" below (2026-12-18)** |
 
 Run on Linux, `editant-core` at the commit that added the test file. The other 345 tests were not sabotaged.
 
@@ -99,3 +99,29 @@ survivors were in `text.rs`: `Span::len` (`-` to `+`, hidden because the only te
 Second run over `text.rs` (43 mutants): 42 caught, 1 missed: `text.rs:95` `crlf > 0` to `crlf >= 0` in `restore_eol`. I first
 read it as equivalent and was wrong: for a source with no line break the original keeps LF, the mutant would turn
 newlines in the edited text into CRLF. Killed by `restore_eol_leaves_a_note_without_line_breaks_in_lf`. Re-run on `restore_eol` (9 mutants): 9 caught.
+
+
+## cargo-mutants on `frontmatter.rs` (`set_property`, `remove_property`; 2026-12-18, Windows)
+
+`cargo mutants -p editant-core --jobs 1 --timeout 120 --file crates/editant-core/src/frontmatter.rs`, own target
+directory, at 0.2.14. First run: 87 mutants, **64 caught, 19 missed, 3 timeouts, 1 unviable**. New tests (all in the
+module's `tests`): `with_frontmatter_writes_exactly_one_newline_after_the_yaml`,
+`setting_one_key_keeps_the_other_lines_and_the_blank_line_before_the_next_key`,
+`a_flush_left_list_belongs_to_its_key_and_goes_with_it`, `a_blank_line_inside_a_list_value_does_not_end_the_value`,
+`a_nested_key_with_the_same_name_is_not_the_top_level_key`, `a_quoted_key_matches_only_its_own_name`,
+`a_key_followed_by_a_key_with_a_block_value_does_not_swallow_it`,
+`broken_yaml_is_refused_by_set_and_remove_with_a_parse_error`,
+`broken_yaml_is_refused_even_when_the_key_to_remove_is_absent`. After them: 19 missed became 14, then, re-running
+`key_extent`, `validate_block`, `inner_text` and `next_nonblank_is_continuation` (38 mutants): 25 caught, 3 timeouts
+(`+=` in the `key_extent` loop: an endless loop, counted as caught by the timeout), **10 missed**. Those, by site:
+
+| Site | Why it survives | Status |
+|---|---|---|
+| `text`-level `inner_text:114` `+` to `*` | killed by the new tests | killed |
+| `key_extent:259:92` `end + 1` to `end - 1` / `end * 1` in `&lines[end + 1..]` | the slice is only searched for its first non-blank line; `end * 1` starts at the blank line itself (skipped), `end - 1` starts one line earlier | **no observable difference found; argued, not proven** |
+| `key_extent:266` `>`, `+`, `267` `-=` (the trailing-blank trim loop) | a blank line is only counted into the extent when the next non-blank line is a continuation, which is counted too, so the extent never ends on a blank and the loop body never runs | **unreachable by construction** (defensive code; deleting it would be the honest fix, not done here) |
+| `274` `next_nonblank_is_continuation -> true` | same: the extra blank lines it admits are removed again by the trim loop | **equivalent given the trim loop** (the two survivors are one fact) |
+| `299` `verify_set`, `315` `verify_remove` -> `Ok(())` | post-write invariant guards; no input is known whose emitted YAML fails to round-trip | **unproven**: needs an input that breaks the emitter; none found |
+
+`set_property` itself is now proven by the tests above on: exact output for a plain key, a list value, a flush-left
+list, a blank line inside and after a value, nested and quoted keys, and refusal of broken YAML.
