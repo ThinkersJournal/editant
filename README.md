@@ -6,8 +6,7 @@ corrupting or erasing anything outside it.
 EditAnt is a renamed fork of [md-mcp](https://github.com/zekaizer/md-mcp) by Luke Lee; see
 [THIRD-PARTY.md](THIRD-PARTY.md). It is an independent project, not endorsed by upstream.
 
-**Status: freshly forked and unreleased.** None of EditAnt's planned additions exist yet. The crate name `editant`
-is reserved on crates.io at 0.0.0.
+**Status: unreleased, pre-1.0.** Nothing is published to crates.io yet (the name `editant` holds a 0.0.0 placeholder). Beyond upstream md-mcp, EditAnt adds token-bound `preview_sections` / `apply_sections`, an AnalysAnt ledger writer, and line-ending and BOM preservation on every write tool.
 
 ```sh
 cargo build --release   # target/release/editant-server
