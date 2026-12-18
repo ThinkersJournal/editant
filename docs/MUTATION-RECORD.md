@@ -141,3 +141,26 @@ change in this PR):** (1) the refusals above are correct but the message ("dupli
 (2) `remove_property` of such a key (an escaped quoted key, a `? a` explicit key) silently returns the note unchanged
 (`Ok`, no error) although the key exists, because `remove_key` does not find it and nothing checks that. A fix would make
 `is_top_level_key` compare the parsed key, and make remove fail when the key exists in the parsed map but was not found.
+
+### The two findings fixed (pm-ants TASK 2026-12-18), and the writer audit
+
+Fix: `is_top_level_key` reads a quoted key the way YAML does (closing quote found with escapes, then un-escaped) and
+treats only `-` followed by whitespace as a list item; `set_property` / `remove_property` refuse, with
+`FRONTMATTER_PARSE` naming the key and saying nothing was changed, a key that is in the parsed map but has no line they
+can match (an explicit `? key`); `remove_property` never returns success for such a key. Tests that **fail on the old
+code** (checked by putting the old non-test code under the new tests: 3 failed, 34 passed):
+`keys_written_escaped_quoted_or_with_a_leading_dash_are_found_by_set_and_remove`,
+`a_list_item_is_not_mistaken_for_a_key_that_starts_with_a_dash`,
+`an_explicit_question_mark_key_is_refused_by_set_and_remove_never_reported_as_done`.
+Mutants on the changed lines (`--in-diff`, 29 mutants): 26 caught, 1 unviable, 2 missed (`||` to `&&` in the list-item
+test of `is_top_level_key`); a test for a flush-left `- x: 1` / `-<tab>x: 1` item killed them, and a re-run over
+`is_top_level_key` shows 16 of 16 caught.
+
+Writer audit (read, not run): every frontmatter write (`set_property`, `remove_property`) re-parses its own result
+(`verify_set`, `verify_remove`). The other writers do not read the file back after the write: `Vault::write_resolved`
+writes a temp file, `fsync`s it and renames it over the target, and returns `Err` on any I/O error (`transaction.rs`
+`apply_op` then journals and rolls back on a failed op); section edits (`patch_sections`) rely on the byte-preservation
+proptests and the all-or-nothing batch, `replace_text` on its match-count check (`COUNT_MISMATCH`), `append_notes` and
+`create_notes` on the text they were given. I found no other path that returns `Ok` for an edit that did not apply; the
+class of risk that is left is "the write succeeded but the bytes are not the intended ones", which only a read-back would
+catch and none of those writers does.

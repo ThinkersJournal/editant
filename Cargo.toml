@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.15"
+version = "0.2.16"
 edition = "2024"
 # MSRV 1.89 measured 2026-12-18: the whole suite passes on 1.89 and the locked dependencies fail below it
 # (uuid 1.29.3 on 1.88). rust-toolchain.toml pins the development toolchain; CI job `msrv (1.89)` keeps this honest.

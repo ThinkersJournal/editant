@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.16 - 2026-12-18 (allocated by pm-assist; fix and tests, not breaking)
+
+- `set_property` / `remove_property` (and so `edit_properties`): keys written with an escape or quotes (`"a\tb"`, a BOM, `'it''s'`) or with a leading dash (`-a`) are now found by both. A key the scanner cannot locate (an explicit `? key` entry) is refused with `FRONTMATTER_PARSE`, naming the key and saying nothing was changed.
+
 ## 0.2.15 - 2026-12-18 (allocated by pm-assist; tests and docs only, not breaking)
 
 - Tests and docs only: first mutation run on `frontmatter.rs` (87 mutants; nine new tests for `set_property`/`remove_property` kill 9 of the 19 survivors, the `verify_set`/`verify_remove` guards among them; the other 10 are argued in `docs/MUTATION-RECORD.md`); the `editant-core` README gains notes from a fresh-eyes trial against the packaged crate.
