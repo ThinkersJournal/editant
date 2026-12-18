@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.16 - 2026-12-18 (allocated by pm-assist; fix and tests, not breaking)
 
 - `set_property` / `remove_property` (and so `edit_properties`): keys written with an escape or quotes (`"a\tb"`, a BOM, `'it''s'`) or with a leading dash (`-a`) are now found by both. A key the scanner cannot locate (an explicit `? key` entry) is refused with `FRONTMATTER_PARSE`, naming the key and saying nothing was changed.
 
