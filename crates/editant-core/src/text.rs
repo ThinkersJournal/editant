@@ -138,6 +138,35 @@ pub fn line_starts(s: &str) -> Vec<usize> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_span_away_from_zero_has_its_own_length() {
+        assert_eq!(Span::new(3, 8).len(), 5);
+    }
+
+    #[test]
+    fn uses_crlf_tells_crlf_lf_and_no_break_apart() {
+        assert_eq!(uses_crlf("a\r\nb\r\n"), Some(true));
+        assert_eq!(uses_crlf("a\nb\n"), Some(false));
+        assert_eq!(uses_crlf("no break"), None);
+        assert_eq!(uses_crlf(""), None);
+    }
+
+    #[test]
+    fn restore_eol_leaves_a_note_without_line_breaks_in_lf() {
+        assert_eq!(restore_eol("one line", "x\ny".into()), "x\ny");
+        assert_eq!(restore_eol("", "x\n".into()), "x\n");
+    }
+
+    #[test]
+    fn restore_eol_converts_only_uniform_crlf_notes_and_keeps_the_bom() {
+        assert_eq!(restore_eol("a\r\nb\r\n", "x\ny\n".into()), "x\r\ny\r\n");
+        assert_eq!(restore_eol("a\nb\n", "x\ny\n".into()), "x\ny\n");
+        // A stray LF among CRLFs (never reaches here in production) is not uniform: no conversion.
+        assert_eq!(restore_eol("a\r\nb\n", "x\ny\n".into()), "x\ny\n");
+        assert_eq!(restore_eol("a\r\nb\r", "x\ny\n".into()), "x\ny\n");
+        assert_eq!(restore_eol("\u{feff}a\r\n", "x\n".into()), "\u{feff}x\r\n");
+    }
     use super::*;
 
     #[test]
