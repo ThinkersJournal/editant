@@ -253,6 +253,8 @@ mod tests {
         git(root.path(), &["init", "--bare", "-b", "main", "remote.git"]);
         git(root.path(), &["init", "-b", "main", "vault"]);
         git(&vault, &["config", "user.name", "test"]);
+        // The conflict test compares bytes after git rewrites the file.
+        git(&vault, &["config", "core.autocrlf", "false"]);
         git(&vault, &["config", "user.email", "test@example.com"]);
         std::fs::write(vault.join("seed.md"), "# Seed\n").unwrap();
         git(&vault, &["add", "-A"]);

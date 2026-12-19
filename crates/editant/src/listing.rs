@@ -54,6 +54,9 @@ impl Vault {
                 return Ok(Vec::new());
             }
             resolved = self.resolve_rel(base)?;
+            if self.is_protected(&resolved) {
+                return Ok(Vec::new());
+            }
             &resolved
         };
 
@@ -132,7 +135,7 @@ impl Vault {
                 // Hide dot-directories only: the internal `.editant/` state and
                 // external tool dirs (.git/, .obsidian/). Dot-FILES such as
                 // `.NET.md` are legitimate notes and stay listable.
-                if name.starts_with('.') {
+                if name.starts_with('.') || self.links_into_protected(&rel) {
                     continue;
                 }
                 if include_dirs {
