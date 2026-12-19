@@ -18,13 +18,13 @@ change detection is a *separate* layer, handled by `expected_hash`
 strata serializes writes across processes with an OS `flock`, because it
 coordinates the MCP server against a second process — a git-sync daemon. editant
 has no such daemon and no git: it is a single local process speaking stdio to one
-client. So strata's cross-process lock has no counterpart here, and `editant-core` is
+client. So strata's cross-process lock has no counterpart here, and `editant` is
 deliberately synchronous and runtime-free ([ADR-0002](0002-implementation-language-and-stack.md)).
 
 ## Decision
 
 We will enforce the readers-writer discipline with an **in-process
-`tokio::sync::RwLock`** held in the server (`editant-server`), keeping `editant-core`
+`tokio::sync::RwLock`** held in the server (`editant-server`), keeping `editant`
 free of async and locking:
 
 - Read tools acquire a **read guard** for the duration of their vault reads;
@@ -48,7 +48,7 @@ under the guard.
 ## Consequences
 
 - Positive: the spec's reads-exclusive-with-commit guarantee with one small
-  in-process primitive and no extra dependency; `editant-core` stays synchronous and
+  in-process primitive and no extra dependency; `editant` stays synchronous and
   unit-testable without a runtime; no cross-process machinery to maintain.
 - Negative: blocking file I/O runs on the async worker under the guard; fine for a
   single-client server over small files, but not designed for high concurrency. A
@@ -62,5 +62,5 @@ under the guard.
 - **An OS `flock` for write serialization (strata's model)** — exists in strata
   only to coordinate with its git daemon; pure overhead for a single local
   process.
-- **A lock inside `editant-core`** — would pull `tokio` into the runtime-free core,
+- **A lock inside `editant`** — would pull `tokio` into the runtime-free core,
   breaking the [ADR-0002](0002-implementation-language-and-stack.md) boundary.

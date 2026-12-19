@@ -209,7 +209,7 @@ impl EditantServer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use editant_core::Vault;
+    use editant::Vault;
     use rmcp::handler::server::wrapper::Parameters;
     use std::path::Path;
     use std::process::Command;

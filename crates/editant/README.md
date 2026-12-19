@@ -1,4 +1,4 @@
-# editant-core
+# editant
 
 The library behind EditAnt, an MCP server for editing Markdown vaults. It has no async or MCP dependencies.
 
@@ -8,8 +8,8 @@ The library behind EditAnt, an MCP server for editing Markdown vaults. It has no
 - A vault jail (`Vault`), frontmatter edits, literal text replacement, link rewriting and an optional AnalysAnt claim-ledger writer.
 
 ```rust
-use editant_core::preview::{apply, preview};
-use editant_core::{Code, Edit, Operation, Scope};
+use editant::preview::{apply, preview};
+use editant::{Code, Edit, Operation, Scope};
 
 let note = "## Plan\n\nold\n\n## Notes\n\nkeep\n";
 let edit = Edit {

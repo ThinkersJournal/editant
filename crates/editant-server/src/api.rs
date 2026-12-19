@@ -15,10 +15,10 @@ use axum::middleware::map_response;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Extension, Router};
-use editant_core::Code;
-use editant_core::text::nfc;
+use editant::Code;
+use editant::text::nfc;
 
-use editant_core::Vault;
+use editant::Vault;
 
 use crate::EditantServer;
 use crate::envelope::MAX_WRITE_BYTES;
@@ -467,11 +467,11 @@ fn forbidden(scope: &str) -> Response {
         .into_response()
 }
 
-fn core_error(error: &editant_core::Error) -> Response {
+fn core_error(error: &editant::Error) -> Response {
     core_status(error).into_response()
 }
 
-fn core_status(error: &editant_core::Error) -> (StatusCode, String) {
+fn core_status(error: &editant::Error) -> (StatusCode, String) {
     let status = match error.code {
         Code::NotFound => StatusCode::NOT_FOUND,
         Code::Conflict => StatusCode::CONFLICT,

@@ -36,7 +36,7 @@ does **not** bind a socket; the application supplies the HTTP server harness.
 
 `EditantServer::serve(transport)` is already transport-agnostic (the stdio binary and
 the in-process e2e test both call it with different transports), so the tool
-surface and `editant-core` are untouched by this change. The work is confined to the
+surface and `editant` are untouched by this change. The work is confined to the
 binary: dependency features, configuration, transport selection, and an HTTP
 serving path.
 
@@ -85,7 +85,7 @@ both commit, and each session reading back the other's note.
 The blocking-file-I/O-under-the-guard cost ADR-0008 already accepted is now
 reached by more concurrent callers. It remains acceptable at personal-vault scale
 (small notes, sub-millisecond commits, `rt-multi-thread` so reads still progress
-on other workers); moving `editant-core`'s synchronous I/O onto `spawn_blocking` is the
+on other workers); moving `editant`'s synchronous I/O onto `spawn_blocking` is the
 escape hatch if real contention appears, and stays deferred — editant is not tuned
 for high concurrency.
 
@@ -175,7 +175,7 @@ paths.
 - Positive: the server is reachable over the current-standard MCP network
   transport; one running instance can serve multiple or remote clients and
   HTTP-only (e.g. web) MCP clients; stdio still works unchanged for the desktop
-  zero-config case; the `EditantServer`/`editant-core` boundary made this a binary-only
+  zero-config case; the `EditantServer`/`editant` boundary made this a binary-only
   change.
 - Negative: we take on the axum / tower / hyper dependency tree (and reqwest,
   pulled in transitively as a dev-dependency via rmcp's

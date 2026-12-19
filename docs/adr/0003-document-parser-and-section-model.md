@@ -27,7 +27,7 @@ only to classify lines.
 ## Decision
 
 We will **hand-roll** the document parser as a single code-fence-aware line scan
-over LF-normalized source, in `editant-core::document`. No markdown library.
+over LF-normalized source, in `editant::document`. No markdown library.
 
 - **One pass, byte-accurate.** The scanner walks lines (byte spans split on `\n`),
   tracking fenced-code state (` ``` `/`~~~`, open and close with ≤3-space indent),

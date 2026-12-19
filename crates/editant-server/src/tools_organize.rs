@@ -6,7 +6,7 @@
 //! through the transaction engine
 //! ([ADR-0024](../../../docs/adr/0024-unified-move-primitive.md)).
 
-use editant_core::{Code, Error, Op, OpOutcome, Vault};
+use editant::{Code, Error, Op, OpOutcome, Vault};
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::schemars::JsonSchema;
 use rmcp::{ErrorData, tool, tool_router};
@@ -44,7 +44,7 @@ fn parent_dir(p: &str) -> String {
 /// batch mixing NFD and NFC spellings of one path must not slip past
 /// duplicate/overlap detection to fail confusingly at commit time).
 fn nfc_key(p: &str) -> String {
-    editant_core::text::nfc(strip_slash(p)).into_owned()
+    editant::text::nfc(strip_slash(p)).into_owned()
 }
 
 /// Whether `a` is an ancestor of (or equal to) `b`.
@@ -710,7 +710,7 @@ impl EditantServer {
         pairs: &[(usize, String, String)],
         dry_run: bool,
     ) -> (Vec<Op>, Vec<VaultPath>) {
-        use editant_core::relink::MoveMap;
+        use editant::relink::MoveMap;
 
         let started = std::time::Instant::now();
         let map = MoveMap::new(
@@ -729,7 +729,7 @@ impl EditantServer {
             .collect();
         let may_link = |source: &str| {
             source.contains(['%', '\\']) || {
-                let composed = editant_core::text::nfc(source);
+                let composed = editant::text::nfc(source);
                 needles.iter().any(|n| composed.contains(n.as_str()))
             }
         };
@@ -767,11 +767,11 @@ impl EditantServer {
             // parser, which reads the text as the vault normalizes it.
             let bom = source.len() - source.trim_start_matches('\u{feff}').len();
             let body_start = bom
-                + editant_core::Document::parse(&source[bom..])
+                + editant::Document::parse(&source[bom..])
                     .frontmatter
                     .map_or(0, |s| s.end);
             let Some(new_body) =
-                editant_core::rewrite_body(&source[body_start..], &old_path, &new_path, &map)
+                editant::rewrite_body(&source[body_start..], &old_path, &new_path, &map)
             else {
                 continue;
             };

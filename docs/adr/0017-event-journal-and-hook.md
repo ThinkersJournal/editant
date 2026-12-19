@@ -15,7 +15,7 @@ partial file; that channel needs no design. What a watcher cannot see is
 batch, and what happened while the consumer was not running. That calls for a
 durable, replayable event stream with a push channel on top.
 
-Two placement constraints are fixed by prior ADRs: `editant-core` is synchronous and
+Two placement constraints are fixed by prior ADRs: `editant` is synchronous and
 policy-free ([ADR-0002](0002-implementation-language-and-stack.md)), so event
 emission cannot live inside it; and the transaction journal
 ([ADR-0007](0007-multi-file-transaction.md)) is a crash-recovery mechanism, not
@@ -28,7 +28,7 @@ clients, not external processes.
 ## Decision
 
 We will add an **append-only event journal** at `.editant/events.jsonl`, written
-by `editant-server` immediately after a `Vault` mutation returns success — `editant-core`
+by `editant-server` immediately after a `Vault` mutation returns success — `editant`
 stays event-free. One JSON record per line:
 
 ```
@@ -97,7 +97,7 @@ there is a remote consumer to justify it.
   surface's fail-closed spirit.
 - **Writing events inside the transaction journal** (to close the crash
   window) — couples a pub/sub contract to the crash-recovery mechanism and
-  drags policy into `editant-core`; also covers only destructive batches, so
+  drags policy into `editant`; also covers only destructive batches, so
   non-destructive writes would need a second path anyway.
 - **Webhook (HTTP POST) as the push channel** — requires retry/backoff/URL
   state in the server; an exec hook composes with anything (including `curl`)

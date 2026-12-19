@@ -5,14 +5,14 @@ against a break proves less than one that did. No `cargo-mutants` run exists; th
 
 | Date | Test (file) | Deliberate break | Result |
 |---|---|---|---|
-| 2026-12-17 | `replace_touches_only_its_section`, `delete_removes_only_its_section` (`crates/editant-core/tests/byte_preservation.rs`) | `patch_sections` splice range extended one byte past the span | both failed |
+| 2026-12-17 | `replace_touches_only_its_section`, `delete_removes_only_its_section` (`crates/editant/tests/byte_preservation.rs`) | `patch_sections` splice range extended one byte past the span | both failed |
 | 2026-12-17 | `remove_property_drops_only_its_line` (same file) | `remove_key` drained one extra line | failed |
-| 2026-12-17 | `crates/editant-core/tests/preview.rs` | `apply` token comparison replaced by `true` | 2 failed |
+| 2026-12-17 | `crates/editant/tests/preview.rs` | `apply` token comparison replaced by `true` | 2 failed |
 | 2026-12-17 | same | path left out of the token | 1 failed |
 | 2026-12-17 | same | original bytes left out of the token | 1 failed |
 | 2026-12-17 | same | replacement bytes left out of the token | 1 failed |
 | 2026-12-17 | same | an unresolvable edit swallowed (`unwrap_or_default`) | **survived; no behaviour change, argued below** |
-| 2026-12-17 | `crates/editant-core/tests/ledger_write.rs` | new ledger events dropped from the merge | 5 failed |
+| 2026-12-17 | `crates/editant/tests/ledger_write.rs` | new ledger events dropped from the merge | 5 failed |
 | 2026-12-17 | same | ambiguity refusal removed | 1 failed |
 | 2026-12-17 | same | `apply_with_ledger` token comparison removed | 1 failed |
 | 2026-12-17 | same | unparsable ledger swallowed (`unwrap_or_default`) | 1 failed |
@@ -20,20 +20,20 @@ against a break proves less than one that did. No `cargo-mutants` run exists; th
 | 2026-12-17 | same | note-before left out of `ledger_token` | 1 failed (`a_different_note_that_yields_the_same_result_is_still_stale`, added for this; survived before) |
 | 2026-12-17 | same | ledger-before left out of `ledger_token` | 1 failed (`a_different_ledger_text_that_yields_the_same_result_is_still_stale`, added for this) |
 | 2026-12-17 | same | ledger-after left out of `ledger_token` | **survived; cannot be killed, argued below** |
-| 2026-12-17 | `transaction::tests::with_ledger` (`crates/editant-core/src/transaction.rs`) | simulated failure/crash between and after the two writes | see "Crash states" below |
+| 2026-12-17 | `transaction::tests::with_ledger` (`crates/editant/src/transaction.rs`) | simulated failure/crash between and after the two writes | see "Crash states" below |
 | 2026-12-17 | `tools_write::tests` (`crates/editant-server/src/tools_write.rs`) | `apply_sections` handler passes an empty token | 2 failed |
 | 2026-12-17 | same | one-note-per-call check removed | survived first (the second edit failed on a missing heading, which still gave an error at index 1); test changed so both notes have the heading; now 1 failed |
 | 2026-12-17 | same | `preview_sections` returns no token | 4 failed |
 | 2026-12-17 | same | `preview_sections` returns no diff | 1 failed |
 | 2026-12-17 | same | `apply_sections` reports `ok` on an error | 3 failed |
-| 2026-12-17 | `transaction::tests` (`crates/editant-core/src/transaction.rs`) | recovery ignores the committed flag (always rolls back) | 2 failed (`recovery_leaves_a_committed_journal_applied`, `a_crash_after_the_commit_flag_keeps_the_committed_pair`) |
+| 2026-12-17 | `transaction::tests` (`crates/editant/src/transaction.rs`) | recovery ignores the committed flag (always rolls back) | 2 failed (`recovery_leaves_a_committed_journal_applied`, `a_crash_after_the_commit_flag_keeps_the_committed_pair`) |
 | 2026-12-17 | same | recovery does not clear a committed journal's leftovers | 2 failed (same two) |
 | 2026-12-17 | same | `ledger_enabled` always false | 4 failed |
 | 2026-12-17 | same | plain (no-ledger) apply skips the token check | 2 failed |
-| 2026-12-17 | `crates/editant-core/tests/preview.rs` | `preview` hashes the raw (CRLF) note instead of the LF-normalised one | 1 failed (`crlf_and_lf_sources_share_a_token_and_a_result`) |
+| 2026-12-17 | `crates/editant/tests/preview.rs` | `preview` hashes the raw (CRLF) note instead of the LF-normalised one | 1 failed (`crlf_and_lf_sources_share_a_token_and_a_result`) |
 | 2026-12-17 | `set_property_preserves_other_lines` (same file) | none tried | **see "cargo-mutants on frontmatter.rs" below (2026-12-18)** |
 
-Run on Linux, `editant-core` at the commit that added the test file. The other 345 tests were not sabotaged.
+Run on Linux, `editant` at the commit that added the test file. The other 345 tests were not sabotaged.
 
 ## Why the surviving `preview` mutant changes no behaviour
 
@@ -90,7 +90,7 @@ Update: `apply` now restores CRLF (and a BOM) on the result when the note was un
 
 ## cargo-mutants on the ledger writer, preview/apply and the endings policy (2026-12-18, Windows)
 
-`cargo mutants -p editant-core --jobs 1 --timeout 120` over `ledger_write.rs`, `preview.rs` and `text.rs`, own target
+`cargo mutants -p editant --jobs 1 --timeout 120` over `ledger_write.rs`, `preview.rs` and `text.rs`, own target
 directory, at the tree after 0.2.13. First run: 68 mutants, **58 caught, 4 unviable, 6 missed, 0 timeouts**. All six
 survivors were in `text.rs`: `Span::len` (`-` to `+`, hidden because the only test used a span starting at 0),
 `uses_crlf` (all three return-value replacements, no test of its own), and two in `restore_eol` (`&&` to `||`, `>` to
@@ -103,7 +103,7 @@ newlines in the edited text into CRLF. Killed by `restore_eol_leaves_a_note_with
 
 ## cargo-mutants on `frontmatter.rs` (`set_property`, `remove_property`; 2026-12-18, Windows)
 
-`cargo mutants -p editant-core --jobs 1 --timeout 120 --file crates/editant-core/src/frontmatter.rs`, own target
+`cargo mutants -p editant --jobs 1 --timeout 120 --file crates/editant/src/frontmatter.rs`, own target
 directory, at 0.2.14. First run: 87 mutants, **64 caught, 19 missed, 3 timeouts, 1 unviable**. New tests (all in the
 module's `tests`): `with_frontmatter_writes_exactly_one_newline_after_the_yaml`,
 `setting_one_key_keeps_the_other_lines_and_the_blank_line_before_the_next_key`,

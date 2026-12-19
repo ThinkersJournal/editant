@@ -64,14 +64,14 @@ protocol stream.
 
 We will lay out a single Cargo workspace, members under `crates/`:
 
-- **`editant-core`** — a library crate holding all pure logic (vault path jail, atomic
+- **`editant`** — a library crate holding all pure logic (vault path jail, atomic
   write, document/section parser, frontmatter, content hashing, transaction
   engine). It has **zero async / MCP / tokio dependencies**, so it is unit-testable
   without a runtime. This boundary is load-bearing and is preserved as the crate
   grows.
 - **`editant-server`** — the binary crate: the rmcp stdio server and the tool wiring.
-  Tool bodies stay thin and call into `editant-core`. The in-process concurrency lock
-  (readers-writer around the commit step) lives here, keeping `editant-core` sync.
+  Tool bodies stay thin and call into `editant`. The in-process concurrency lock
+  (readers-writer around the commit step) lives here, keeping `editant` sync.
 
 Shared metadata lives in `[workspace.package]`; dependency versions are pinned
 once in `[workspace.dependencies]` and referenced with `dep.workspace = true`;
@@ -111,7 +111,7 @@ through it). Upgrades are gated behind round-trip tests.
   byte-preserving frontmatter is hand-rolled (a correctness surface, unavoidable
   given the spec).
 - Neutral: choosing rmcp's stdio transport pulls in `tokio` for the server;
-  `editant-core` stays free of it. The full library set is pinned now but added to each
+  `editant` stays free of it. The full library set is pinned now but added to each
   crate's manifest as each subsystem is implemented.
 
 ### Considered and rejected

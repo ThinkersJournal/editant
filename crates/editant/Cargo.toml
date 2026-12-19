@@ -1,5 +1,5 @@
 [package]
-name = "editant-core"
+name = "editant"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

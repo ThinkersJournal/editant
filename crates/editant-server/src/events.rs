@@ -51,15 +51,13 @@ impl EventOp {
     }
 
     /// Map a committed batch's outcomes to event ops.
-    pub fn from_outcomes(outcomes: &[editant_core::OpOutcome]) -> Vec<EventOp> {
+    pub fn from_outcomes(outcomes: &[editant::OpOutcome]) -> Vec<EventOp> {
         outcomes
             .iter()
             .map(|o| match o {
-                editant_core::OpOutcome::Written { path } => EventOp::Write { path: path.clone() },
-                editant_core::OpOutcome::Deleted { path, .. } => {
-                    EventOp::Delete { path: path.clone() }
-                }
-                editant_core::OpOutcome::Moved { from, to } => EventOp::Move {
+                editant::OpOutcome::Written { path } => EventOp::Write { path: path.clone() },
+                editant::OpOutcome::Deleted { path, .. } => EventOp::Delete { path: path.clone() },
+                editant::OpOutcome::Moved { from, to } => EventOp::Move {
                     path: from.clone(),
                     to: to.clone(),
                 },
@@ -346,7 +344,7 @@ mod tests {
         use rmcp::handler::server::wrapper::Parameters;
 
         let dir = tempfile::tempdir().unwrap();
-        let vault = editant_core::Vault::open(dir.path()).unwrap();
+        let vault = editant::Vault::open(dir.path()).unwrap();
         let sink = EventSink::open(dir.path(), None).unwrap();
         let s = EditantServer::new(vault).with_event_sink(sink);
 

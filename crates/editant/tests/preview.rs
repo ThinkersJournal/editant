@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-//! Tests for `editant_core::preview` (ADR-0031). An integration test, so it also compiles on Windows.
+//! Tests for `editant::preview` (ADR-0031). An integration test, so it also compiles on Windows.
 
-use editant_core::preview::{apply, preview};
-use editant_core::{Code, Edit, Operation, Scope, patch_sections};
+use editant::preview::{apply, preview};
+use editant::{Code, Edit, Operation, Scope, patch_sections};
 
 const NOTE: &str = "## A\n\nalpha\n\n## B\n\nbeta\n\n## C\n\ngamma\n";
 

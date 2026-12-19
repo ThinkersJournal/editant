@@ -76,9 +76,9 @@ pub const MAX_WRITE_BYTES: usize = 4 * 1024 * 1024;
 /// Reject a write payload that exceeds [`MAX_WRITE_BYTES`]. `what` names the
 /// field for the message (e.g. "content", "note"). Returned as a core-style
 /// error so it flows into the tool envelope like any other rejection.
-pub fn write_size_error(what: &str, len: usize) -> editant_core::Error {
-    editant_core::Error::new(
-        editant_core::Code::TooLarge,
+pub fn write_size_error(what: &str, len: usize) -> editant::Error {
+    editant::Error::new(
+        editant::Code::TooLarge,
         format!("{what} is {len} bytes, over the {MAX_WRITE_BYTES}-byte limit for a single write"),
     )
 }
@@ -117,7 +117,7 @@ pub struct ApiError {
 impl ApiError {
     /// Build from a core error, without an index.
     #[must_use]
-    pub fn from_core(e: &editant_core::Error) -> Self {
+    pub fn from_core(e: &editant::Error) -> Self {
         Self {
             code: e.code.as_str().to_string(),
             message: e.message.clone(),
@@ -127,7 +127,7 @@ impl ApiError {
 
     /// Build from a core error at a batch index.
     #[must_use]
-    pub fn at(index: usize, e: &editant_core::Error) -> Self {
+    pub fn at(index: usize, e: &editant::Error) -> Self {
         Self {
             code: e.code.as_str().to_string(),
             message: e.message.clone(),

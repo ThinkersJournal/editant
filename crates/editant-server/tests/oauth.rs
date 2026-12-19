@@ -5,7 +5,7 @@
 
 use std::net::SocketAddr;
 
-use editant_core::Vault;
+use editant::Vault;
 use editant_server::EditantServer;
 use editant_server::config::HttpConfig;
 use rmcp::serve_client;
