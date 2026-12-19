@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-19 (allocated by pm-assist; breaking: newly refused input)
 
-- Note operations refuse the protected directories (`.git`, `.editant`) under any spelling the filesystem accepts (another case, an NTFS stream suffix, trailing dots or spaces, a Windows 8.3 short name) and refuse any path that reaches one through a symlink, with `TRAVERSAL`. A symlink to an ordinary directory keeps working.
+- Breaking: note operations refuse the protected directories (`.git`, `.editant`) under any spelling the filesystem accepts (another case, an NTFS stream suffix, trailing dots or spaces, a Windows 8.3 short name) and refuse any path that reaches one through a symlink, with `TRAVERSAL`. A symlink to an ordinary directory keeps working.
 - The test suite passes on Windows (the shell-hook test runs on Unix only; the git conflict test sets `core.autocrlf` to false).
 
 ## 0.3.0 - 2026-12-19 (allocated by pm-assist; the library crate editant-core is renamed editant, breaking)
