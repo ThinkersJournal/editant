@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 - 2026-12-19 (allocated by pm-assist; CI and docs, not breaking)
 
 - CI also runs the test suite on `windows-latest`. Documentation: UPGRADING covers 0.3.0 and 0.4.0, and the version notes in `Cargo.toml`, FIRST-RELEASE, MUTATION-RECORD and ROADMAP match the current state; ROADMAP row 8 (read-back after write) is declined, to be reopened only on an observed mismatch or a request.
 
