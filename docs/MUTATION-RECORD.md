@@ -1,7 +1,7 @@
 # Mutation record
 
 Hand-run sabotage checks: break the code on purpose, run the test, confirm it fails. A test that never failed
-against a break proves less than one that did. No `cargo-mutants` run exists; this file lists only what was tried.
+against a break proves less than one that did. Later sections record `cargo-mutants` runs on a few files; the rest of the code has not had one (see ROADMAP).
 
 | Date | Test (file) | Deliberate break | Result |
 |---|---|---|---|

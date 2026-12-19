@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI also runs the test suite on `windows-latest`. Documentation: UPGRADING covers 0.3.0 and 0.4.0, and the version notes in `Cargo.toml`, FIRST-RELEASE, MUTATION-RECORD and ROADMAP match the current state; ROADMAP row 8 (read-back after write) is declined, to be reopened only on an observed mismatch or a request.
+
 ## 0.4.0 - 2026-12-19 (allocated by pm-assist; breaking: newly refused input)
 
 - Breaking: note operations refuse the protected directories (`.git`, `.editant`) under any spelling the filesystem accepts (another case, an NTFS stream suffix, trailing dots or spaces, a Windows 8.3 short name) and refuse any path that reaches one through a symlink, with `TRAVERSAL`. A symlink to an ordinary directory keeps working.

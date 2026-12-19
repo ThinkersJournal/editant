@@ -49,6 +49,13 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --locked --release -p editant-server && python3 tests/e2e/run.py --no-build
 
+  test-windows:
+    name: test (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cargo test --locked --workspace
+
   msrv:
     name: msrv (1.89)
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
 # First-release readiness (a check, not a publish)
 
 Asked by pm-ants, 2026-12-18, modelled on sortant's `docs/FIRST-RELEASE.md`. **Nothing is published; `publish = false` stays
-on both crates until the maintainers lift it.** Measured at `origin/main` 5f9fbbb..a01d0aa (0.2.10), rustc 1.100.1, Windows 11.
+on both crates until the maintainers lift it.** Measured at `origin/main` 5f9fbbb..a01d0aa (0.2.10; the later state is in the rows below and the changelog), rustc 1.100.1, Windows 11.
 PASS / GAP (needs a decision or work) / NOT MEASURED. Open items are collected at the end.
 
 | # | Item | Verdict | Evidence |
@@ -35,7 +35,7 @@ Read-only, no contact with upstream. Upstream `zekaizer/md-mcp` at `HEAD` (pushe
 
 ## Open items (only these)
 
-1. **Name**: which crate carries `editant`. Prepared as if A; nothing public until decided.
+1. **Name**: decided 2026-12-18: the library is `editant`, the program `editant-server` (row 1). Nothing is published.
 2. **A final fresh-eyes trial** against the final README, including a build from the packaged crate: after the publish order is known. (Lane.)
 3. **A real licence file from upstream**, if it ever answers (md-mcp#12): update `THIRD-PARTY.md`. (Held.)
 4. **Full `cargo package` verify build**: possible only after `editant` is on crates.io. (publish order.)

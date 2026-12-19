@@ -26,3 +26,9 @@ No action for a person building from source; every change is additive or a bug f
 - **0.2.9**: Windows path handling corrected; whole test suite passes on Windows.
 - **0.2.12**: package metadata and `rust-version = "1.89"` (measured); no code change.
 - **0.2.13**: in a vault with `.analysant/`, `apply_sections` refuses with `CONFLICT` if `.analysant/ledger.lock` exists (another writer, or one left by a crash: remove it once no writer runs). `commit_batch` refuses writes to the ledger path.
+
+## 0.2.13 to 0.4.0 (Breaking)
+
+- **0.3.0**: the library crate `editant-core` is now `editant` (directory `crates/editant`, Rust path `editant`). In a `Cargo.toml`, change `editant-core = ...` to `editant = ...` and `use editant_core::...` to `use editant::...`. The program crate stays `editant-server`.
+- **0.4.0**: note operations refuse the protected directories (`.git`, `.editant`) under other spellings the filesystem accepts (another case, an NTFS stream suffix, trailing dots or spaces, a Windows 8.3 short name) and refuse any path that reaches one through a symlink, with `TRAVERSAL`. A symlink to an ordinary directory keeps working.
+- **0.2.14 to 0.2.16**: no action (dependency, documentation and frontmatter key fixes).
