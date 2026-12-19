@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-19 (allocated by pm-assist; the library crate editant-core is renamed editant, breaking)
 
 - Breaking (not yet released to crates.io): the library crate `editant-core` is renamed `editant` (Rust path `editant_core` becomes `editant`, directory `crates/editant`); the program crate stays `editant-server`. Update `editant-core = ...` in a Cargo.toml to `editant = ...`.
 
