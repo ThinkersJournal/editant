@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 - 2026-12-20 (allocated by pm-assist; tests and docs, not breaking)
 
 - Reading a directory as a note answers `NOT_FOUND` on Windows, as it does on Unix. Tests and docs: `cargo-mutants` runs on `path.rs` and `vault.rs`, with new tests for the survivors.
 
