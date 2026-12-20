@@ -4,6 +4,8 @@
 
 - Documentation: the `editant` README shows writing through a vault (`Vault::preview_sections` and `apply_sections`, with a second doctest) and says what the token binds, which `Edit` fields each operation needs, the error types, and that mixed line endings are refused with `ENCODING`.
 
+- Tests and docs: seven property tests for path handling (`crates/editant/tests/path_properties.rs`); eight new tests for `patch.rs` from a `cargo-mutants` run; `docs/fresh-eyes-trial.md` describes the post-publish README trial.
+
 ## 0.4.2 - 2026-12-20 (allocated by pm-assist; tests and docs, not breaking)
 
 - Reading a directory as a note answers `NOT_FOUND` on Windows, as it does on Unix. Tests and docs: `cargo-mutants` runs on `path.rs` and `vault.rs`, with new tests for the survivors.
