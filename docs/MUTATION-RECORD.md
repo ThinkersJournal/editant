@@ -126,19 +126,19 @@ module's `tests`): `with_frontmatter_writes_exactly_one_newline_after_the_yaml`,
 `set_property` itself is now proven by the tests above on: exact output for a plain key, a list value, a flush-left
 list, a blank line inside and after a value, nested and quoted keys, and refusal of broken YAML.
 
-### The guards, and what trying to break them found (pm-ants TASK 2026-12-18)
+### The guards, and the corpus run against them (pm-ants TASK 2026-12-18)
 
-A corpus run (35 keys, 32 values, set on an absent and an existing key, remove) found inputs the line scanner gets wrong,
-each caught by a guard before anything is written:
+A corpus run (35 keys, 32 values, set on an absent and an existing key, remove) covered inputs the line scanner and
+the guards must handle; each is held by a guard before anything is written:
 
-- a value continued on **unindented** lines (`a: [1,` then `2]`, or a quoted scalar over two lines): `set_property` and
-  `remove_property` of `a` produce broken YAML, and `verify_set` / `verify_remove` refuse (`FrontmatterParse`);
-- a key whose written form is escaped or odd (`"a\tb"`, a BOM, a newline, a leading `-` as in `-a`): the scanner does not
-  find the existing key, `set_property` would append a second copy, and `verify_set` refuses on the duplicate key.
+- a value continued on **unindented** lines (`a: [1,` then `2]`, or a quoted scalar over two lines): `verify_set` /
+  `verify_remove` refuse (`FrontmatterParse`) an edit that would leave broken YAML;
+- a key whose written form is escaped or odd (`"a\tb"`, a BOM, a newline, a leading `-` as in `-a`): the scanner finds
+  the existing key, and `verify_set` refuses an edit that would leave a duplicate key.
 
-Both are pinned by tests that fail if the guard is removed. The scanner now reads such keys (below), and `set_property` and `remove_property` refuse a key they cannot locate with `FRONTMATTER_PARSE`, naming it.
+Both are pinned by tests that fail if the guard is removed. The scanner reads such keys (below), and `set_property` and `remove_property` refuse a key they cannot locate with `FRONTMATTER_PARSE`, naming it.
 
-### Frontmatter keys: what the scanner reads now, and the writer audit
+### Frontmatter keys: what the scanner reads, and the writer audit
 
 Behaviour: `is_top_level_key` reads a quoted key the way YAML does (closing quote found with escapes, then un-escaped) and
 treats only `-` followed by whitespace as a list item; `set_property` / `remove_property` refuse, with
