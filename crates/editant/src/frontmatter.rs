@@ -96,7 +96,7 @@ pub fn remove_property(source: &str, key: &str) -> Result<String> {
     validate_block(inner)?;
     let mut lines = split_inner(inner);
     if !remove_key(&mut lines, key) {
-        // Never report success for a key that is there but whose line was not found.
+        // The key is in the parsed map but no line matches it: refuse and name it.
         if has_property(source, key)? {
             return Err(unlocatable(key));
         }
@@ -448,7 +448,7 @@ mod tests {
     }
 
     #[test]
-    fn an_explicit_question_mark_key_is_refused_by_set_and_remove_never_reported_as_done() {
+    fn an_explicit_question_mark_key_is_refused_by_set_and_remove() {
         let src = "---\n? a\n: 1\nb: 3\n---\nx\n";
         for result in [
             set_property(src, "a", &json!("v")),

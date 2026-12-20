@@ -136,22 +136,17 @@ each caught by a guard before anything is written:
 - a key whose written form is escaped or odd (`"a\tb"`, a BOM, a newline, a leading `-` as in `-a`): the scanner does not
   find the existing key, `set_property` would append a second copy, and `verify_set` refuses on the duplicate key.
 
-Both are pinned by tests that fail if the guard is removed. **Findings that stay open (not fixed here, no behaviour
-change in this PR):** (1) the refusals above are correct but the message ("duplicate mapping key") does not say why;
-(2) `remove_property` of such a key (an escaped quoted key, a `? a` explicit key) silently returns the note unchanged
-(`Ok`, no error) although the key exists, because `remove_key` does not find it and nothing checks that. A fix would make
-`is_top_level_key` compare the parsed key, and make remove fail when the key exists in the parsed map but was not found.
+Both are pinned by tests that fail if the guard is removed. The scanner now reads such keys (below), and `set_property` and `remove_property` refuse a key they cannot locate with `FRONTMATTER_PARSE`, naming it.
 
-### The two findings fixed (pm-ants TASK 2026-12-18), and the writer audit
+### Frontmatter keys: what the scanner reads now, and the writer audit
 
-Fix: `is_top_level_key` reads a quoted key the way YAML does (closing quote found with escapes, then un-escaped) and
+Behaviour: `is_top_level_key` reads a quoted key the way YAML does (closing quote found with escapes, then un-escaped) and
 treats only `-` followed by whitespace as a list item; `set_property` / `remove_property` refuse, with
 `FRONTMATTER_PARSE` naming the key and saying nothing was changed, a key that is in the parsed map but has no line they
-can match (an explicit `? key`); `remove_property` never returns success for such a key. Tests that **fail on the old
-code** (checked by putting the old non-test code under the new tests: 3 failed, 34 passed):
+can match (an explicit `? key`); `remove_property` refuses in the same way. Tests that pin it:
 `keys_written_escaped_quoted_or_with_a_leading_dash_are_found_by_set_and_remove`,
 `a_list_item_is_not_mistaken_for_a_key_that_starts_with_a_dash`,
-`an_explicit_question_mark_key_is_refused_by_set_and_remove_never_reported_as_done`.
+`an_explicit_question_mark_key_is_refused_by_set_and_remove`.
 Mutants on the changed lines (`--in-diff`, 29 mutants): 26 caught, 1 unviable, 2 missed (`||` to `&&` in the list-item
 test of `is_top_level_key`); a test for a flush-left `- x: 1` / `-<tab>x: 1` item killed them, and a re-run over
 `is_top_level_key` shows 16 of 16 caught.
@@ -161,6 +156,13 @@ Writer audit (read, not run): every frontmatter write (`set_property`, `remove_p
 writes a temp file, `fsync`s it and renames it over the target, and returns `Err` on any I/O error (`transaction.rs`
 `apply_op` then journals and rolls back on a failed op); section edits (`patch_sections`) rely on the byte-preservation
 proptests and the all-or-nothing batch, `replace_text` on its match-count check (`COUNT_MISMATCH`), `append_notes` and
-`create_notes` on the text they were given. I found no other path that returns `Ok` for an edit that did not apply; the
+`create_notes` on the text they were given. I found no other writer without such a check; the
 class of risk that is left is "the write succeeded but the bytes are not the intended ones", which only a read-back would
 catch and none of those writers does.
+
+## cargo-mutants on `path.rs` and `vault.rs` (2026-12-19, Windows, main b36822c, one job)
+
+- `path.rs`: 10 mutants, 10 caught.
+- `vault.rs`: 97 mutants, 76 caught, 7 unviable, 14 missed. Eight new tests (and one Windows-only test) pin the misses: `is_read_only`, the link checks (`links_into_protected`: a path through no link, a linked `.git` protects only its target, a chain of exactly 40 links resolves and 41 do not), the short-name shapes, `remove_empty_dir` (removes an empty directory, spares a protected one and the root), `read_note` of a missing note or a directory, `ledger_lock` failing for a reason other than "exists", and a note that cannot be opened. Re-run over the affected functions: 56 mutants, 51 caught, 1 unviable, 4 missed; the survivor in `read_note` (the new `is_dir` guard) has the Windows-only test, which has not been re-run against that mutant yet.
+- One behaviour change came out of it: reading a directory as a note answers `NOT_FOUND` on Windows as it does on Unix (it was `IO` there).
+- Left, argued and not proven: `fsync_parent` (best effort, `let _ =` discards the result, so no test can see it) and the `"."` arm of `follow_links` (`resolve_rel` drops `.` components and link targets skip `CurDir`, so the arm is not reached).
