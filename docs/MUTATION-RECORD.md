@@ -160,7 +160,7 @@ proptests and the all-or-nothing batch, `replace_text` on its match-count check 
 class of risk that is left is "the write succeeded but the bytes are not the intended ones", which only a read-back would
 catch and none of those writers does.
 
-## cargo-mutants on `path.rs` and `vault.rs` (2026-12-19, Windows, main 9c84cf4, one job)
+## cargo-mutants on `path.rs` and `vault.rs` (2026-12-19, Windows, main b36822c, one job)
 
 - `path.rs`: 10 mutants, 10 caught.
 - `vault.rs`: 97 mutants, 76 caught, 7 unviable, 14 missed. Eight new tests (and one Windows-only test) pin the misses: `is_read_only`, the link checks (`links_into_protected`: a path through no link, a linked `.git` protects only its target, a chain of exactly 40 links resolves and 41 do not), the short-name shapes, `remove_empty_dir` (removes an empty directory, spares a protected one and the root), `read_note` of a missing note or a directory, `ledger_lock` failing for a reason other than "exists", and a note that cannot be opened. Re-run over the affected functions: 56 mutants, 51 caught, 1 unviable, 4 missed; the `read_note` guard was then pinned by the Windows-only test.
