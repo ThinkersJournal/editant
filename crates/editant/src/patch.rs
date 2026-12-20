@@ -1200,4 +1200,123 @@ mod tests {
         };
         assert_eq!(apply(src, vec![e]), "# A\nchanged\n");
     }
+
+    // ---- tests for the cargo-mutants survivors (see docs/MUTATION-RECORD.md) ----
+
+    #[test]
+    fn insert_and_rename_compare_the_hash_at_section_scope_whatever_the_edit_scope() {
+        let src = "# A\nlead\n## B\nsub\n";
+        let doc = Document::parse(src);
+        let i = doc.resolve_heading(&["A".into()], None).unwrap();
+        let section = doc.content_hash(src, Some(i), Scope::Section);
+        let body = doc.content_hash(src, Some(i), Scope::Body);
+        assert_ne!(section, body, "the fixture must tell the two scopes apart");
+        for op in [
+            Operation::InsertAfter,
+            Operation::InsertBefore,
+            Operation::Rename,
+        ] {
+            let with = |hash: &str| Edit {
+                scope: Scope::Body,
+                content: Some("# X\n".into()),
+                new_heading: Some("Z".into()),
+                expected_hash: Some(hash.into()),
+                ..edit(&["A"], op)
+            };
+            assert!(
+                patch_sections(src, &[with(&section)]).is_ok(),
+                "{op:?}: section hash accepted"
+            );
+            assert_eq!(
+                patch_sections(src, &[with(&body)]).unwrap_err()[0]
+                    .error
+                    .code,
+                Code::HashMismatch,
+                "{op:?}: body hash refused"
+            );
+        }
+    }
+
+    #[test]
+    fn an_edit_that_starts_where_another_ends_does_not_overlap_it() {
+        // A's body ends exactly where B's heading begins.
+        let src = "# A\nold\n# B\nb\n";
+        let a = Edit {
+            scope: Scope::Body,
+            content: Some("new\n".into()),
+            ..edit(&["A"], Operation::Replace)
+        };
+        let b = Edit {
+            new_heading: Some("B2".into()),
+            ..edit(&["B"], Operation::Rename)
+        };
+        assert_eq!(apply(src, vec![a, b]), "# A\nnew\n# B2\nb\n");
+    }
+
+    #[test]
+    fn an_insertion_beside_a_nonempty_edit_that_starts_at_the_same_offset_is_allowed() {
+        let src = "# A\nold\n# B\nb\n";
+        let a = Edit {
+            scope: Scope::Body,
+            content: Some("more\n".into()),
+            ..edit(&["A"], Operation::Append)
+        };
+        let b = Edit {
+            new_heading: Some("B2".into()),
+            ..edit(&["B"], Operation::Rename)
+        };
+        assert_eq!(apply(src, vec![a, b]), "# A\nold\nmore\n# B2\nb\n");
+    }
+
+    #[test]
+    fn replacing_the_root_body_from_offset_zero_works() {
+        let src = "pre\n# A\nx\n";
+        let e = Edit {
+            scope: Scope::Body,
+            content: Some("new\n".into()),
+            ..edit(&[], Operation::Replace)
+        };
+        assert_eq!(apply(src, vec![e]), "new\n# A\nx\n");
+    }
+
+    #[test]
+    fn replacing_the_body_of_a_heading_with_no_newline_starts_on_a_new_line() {
+        let e = Edit {
+            content: Some("x".into()),
+            ..edit(&["A"], Operation::Replace)
+        };
+        assert_eq!(apply("# A", vec![e]), "# A\nx");
+    }
+
+    #[test]
+    fn a_replaced_body_that_ended_with_a_newline_keeps_one() {
+        let e = Edit {
+            content: Some("new".into()),
+            ..edit(&["A"], Operation::Replace)
+        };
+        assert_eq!(apply("# A\nold\n", vec![e]), "# A\nnew\n");
+    }
+
+    #[test]
+    fn an_empty_body_replaced_at_the_end_of_the_note_adds_no_newline_of_its_own() {
+        let e = Edit {
+            content: Some("new".into()),
+            ..edit(&["A"], Operation::Replace)
+        };
+        assert_eq!(apply("# A\n", vec![e]), "# A\nnew");
+    }
+
+    #[test]
+    fn a_body_of_only_blank_lines_is_replaced() {
+        let e = Edit {
+            scope: Scope::Body,
+            content: Some("x".into()),
+            ..edit(&["A"], Operation::Replace)
+        };
+        let out = apply("# A\n\n\n# B\n", vec![e]);
+        assert!(
+            out.starts_with("# A\n") && out.contains("x") && out.ends_with("# B\n"),
+            "{out:?}"
+        );
+    }
 }
