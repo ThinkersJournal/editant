@@ -452,6 +452,8 @@ impl Vault {
                     Code::Encoding,
                     format!("note {rel} is not valid UTF-8 text"),
                 ),
+                // Windows reports a directory read as "access denied"; it is the same answer.
+                _ if self.root.is_dir(&clean) => Error::not_found(format!("note not found: {rel}")),
                 _ => Error::io(format!("read {rel}: {e}")),
             })
     }
@@ -1194,5 +1196,118 @@ mod tests {
         std::os::unix::fs::symlink("nowhere", vdir.path().join("dead.md")).unwrap();
         let e = vault.create_note("dead.md", b"x", false).unwrap_err();
         assert_eq!(e.code, Code::Conflict);
+    }
+
+    // --- cargo-mutants survivors, pinned (docs/MUTATION-RECORD.md) -----------
+
+    #[test]
+    fn a_vault_knows_whether_it_was_opened_read_only() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!Vault::open(dir.path()).unwrap().is_read_only());
+        assert!(Vault::open_read_only(dir.path()).unwrap().is_read_only());
+    }
+
+    #[test]
+    fn a_path_through_no_link_is_not_a_link_into_a_protected_directory() {
+        let (_vdir, vault) = temp_vault();
+        assert!(!vault.links_into_protected(".git/x.md"));
+        assert!(!vault.links_into_protected("notes/a.md"));
+    }
+
+    #[test]
+    fn a_linked_git_dir_protects_only_its_target() {
+        #[cfg(unix)]
+        use std::os::unix::fs::symlink as link_dir;
+        #[cfg(windows)]
+        use std::os::windows::fs::symlink_dir as link_dir;
+
+        let (vdir, vault) = temp_vault();
+        let root = vdir.path();
+        std::fs::create_dir_all(root.join("meta")).unwrap();
+        std::fs::create_dir_all(root.join("other/deep")).unwrap();
+        link_dir("meta", root.join(".git")).unwrap();
+
+        assert!(vault.links_into_protected("meta/n.md"));
+        assert!(vault.links_into_protected("meta"));
+        assert!(!vault.links_into_protected("other/deep/n.md"));
+        assert!(!vault.links_into_protected("other"));
+        vault.create_note("other/deep/n.md", b"x", false).unwrap();
+    }
+
+    #[test]
+    fn a_chain_of_forty_links_resolves_and_forty_one_is_refused() {
+        #[cfg(unix)]
+        use std::os::unix::fs::symlink as link_dir;
+        #[cfg(windows)]
+        use std::os::windows::fs::symlink_dir as link_dir;
+
+        let (vdir, vault) = temp_vault();
+        let root = vdir.path();
+        std::fs::create_dir(root.join("real")).unwrap();
+        link_dir("real", root.join("l40")).unwrap();
+        for n in (1..40).rev() {
+            link_dir(format!("l{}", n + 1), root.join(format!("l{n}"))).unwrap();
+        }
+        assert!(!vault.links_into_protected("l1/a.md"), "40 links resolve");
+        link_dir("l1", root.join("l0")).unwrap();
+        assert!(
+            vault.links_into_protected("l0/a.md"),
+            "41 links are refused"
+        );
+    }
+
+    #[test]
+    fn short_name_shapes_need_a_base_and_digits() {
+        assert!(!Vault::names_protected_dir("GIT~"));
+        assert!(!Vault::names_protected_dir("~1"));
+        assert!(!Vault::names_protected_dir("GIT~x"));
+        assert_eq!(Vault::names_protected_dir("GIT~1"), cfg!(windows));
+    }
+
+    #[test]
+    fn remove_empty_dir_removes_an_empty_one_and_spares_protected_and_root() {
+        let (vdir, vault) = temp_vault();
+        std::fs::create_dir(vdir.path().join("empty")).unwrap();
+        std::fs::create_dir(vdir.path().join(".git")).unwrap();
+        assert!(vault.remove_empty_dir("empty"));
+        assert!(!vdir.path().join("empty").exists());
+        assert!(!vault.remove_empty_dir(".git"));
+        assert!(vdir.path().join(".git").exists());
+        assert!(!vault.remove_empty_dir(""));
+    }
+
+    #[test]
+    fn reading_a_missing_note_or_a_directory_is_not_found() {
+        let (vdir, vault) = temp_vault();
+        std::fs::create_dir(vdir.path().join("d.md")).unwrap();
+        assert_eq!(vault.read_note("nope.md").unwrap_err().code, Code::NotFound);
+        assert_eq!(vault.read_note("d.md").unwrap_err().code, Code::NotFound);
+        assert_eq!(vault.read_note("d.md/").unwrap_err().code, Code::NotFound);
+    }
+
+    #[test]
+    fn a_ledger_lock_that_cannot_be_created_is_an_io_error_not_a_conflict() {
+        let (vdir, vault) = temp_vault();
+        // No `.analysant/` directory: creating the lock file fails for a reason other than "exists".
+        assert_eq!(vault.ledger_lock().err().unwrap().code, Code::Io);
+        std::fs::create_dir(vdir.path().join(".analysant")).unwrap();
+        let held = vault.ledger_lock().unwrap();
+        assert_eq!(vault.ledger_lock().err().unwrap().code, Code::Conflict);
+        drop(held);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_note_that_cannot_be_opened_is_an_io_error_not_not_found() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (vdir, vault) = temp_vault();
+        std::fs::write(vdir.path().join("a.md"), b"x").unwrap();
+        // Another process holds the file with no sharing allowed: the read fails, and the note exists.
+        let _held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(vdir.path().join("a.md"))
+            .unwrap();
+        assert_eq!(vault.read_note("a.md").unwrap_err().code, Code::Io);
     }
 }
