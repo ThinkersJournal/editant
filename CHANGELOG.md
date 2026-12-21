@@ -1,10 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Tests and docs: seven property tests for path handling (`crates/editant/tests/path_properties.rs`); eight new tests for `patch.rs` from a `cargo-mutants` run; `docs/fresh-eyes-trial.md` describes the post-publish README trial.
+
 ## 0.4.3 - 2026-12-21 (allocated by pm-assist; docs only, not breaking)
 
 - Documentation: the `editant` README shows writing through a vault (`Vault::preview_sections` and `apply_sections`, with a second doctest) and says what the token binds, which `Edit` fields each operation needs, the error types, and that mixed line endings are refused with `ENCODING`.
-
-- Tests and docs: seven property tests for path handling (`crates/editant/tests/path_properties.rs`); eight new tests for `patch.rs` from a `cargo-mutants` run; `docs/fresh-eyes-trial.md` describes the post-publish README trial.
 
 ## 0.4.2 - 2026-12-20 (allocated by pm-assist; tests and docs, not breaking)
 
