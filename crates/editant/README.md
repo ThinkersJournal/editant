@@ -35,13 +35,39 @@ assert_eq!(err.code, Code::Stale);
 
 Notes on the example:
 
-- `preview` and `apply` are pure: they take the note's text and return text, and touch no file. The first argument is only the note's path as a label (relative to your vault root, as you name it); it is bound into the token, so the token for `a.md` is refused for `b.md`. To write the result through a vault use `Vault::apply_sections` (opens a vault on a directory, journals the write, and keeps the AnalysAnt ledger in step when the vault has a `.analysant/` directory).
-- The token binds the note's content (after line-ending normalisation), the edits and the path. `STALE` means one of those changed; preview again.
-- `Edit::heading_path` lists heading titles from the top (`["Plan"]` for `## Plan`). `Operation` is `Replace`, `Append`, `Delete`, `InsertBefore`, `InsertAfter`, `Rename` or `Move`; `Scope::Body` is the lead text only, `Scope::Section` includes subsections. Full field list: the `Edit` type on docs.rs.
-- `p.diff` is a plain line diff: `-` removed, `+` added, no headers. `preview` fails with a list of per-edit errors; `apply` fails with an `Error` that has `.code` and `.message`.
-- The AnalysAnt ledger writer uses the `analysant-core` crate, which is therefore a dependency.
+- `preview` and `apply` are pure: they take the note's text and return text, and touch no file. The first argument is only the note's path as a label (relative to your vault root, as you name it); it is bound into the token, so the token for `a.md` is refused for `b.md`. To write the result through a vault use `Vault::preview_sections` and `Vault::apply_sections` (see "Writing through a vault" below); they journal the write and keep the AnalysAnt ledger in step when the vault has a `.analysant/` directory.
+- The token (an opaque string starting `pv1-`) binds the note's content (after line-ending normalisation), the edits and the path (through a vault also the ledger and the project mode), and holds no clock, so it does not expire; it is plain text and safe to keep or send. `STALE` means one of those changed; preview again.
+- `Edit::heading_path` lists heading titles from the top (`["Plan"]` for `## Plan`). `Operation` is `Replace`, `Append`, `Delete`, `InsertBefore`, `InsertAfter`, `Rename` or `Move`; `Scope::Body` is the lead text only, `Scope::Section` includes subsections. `Rename` needs `new_heading`; `Move` needs `destination` (`Destination { heading_path, occurrence, position }` with `Position::Before` or `After`); `Replace`, `Append`, `InsertBefore` and `InsertAfter` need `content`; `Delete` needs none. Full field list: the `Edit` type on docs.rs.
+- `p.diff` is a plain line diff: `-` removed, `+` added, no headers. `preview` fails with a `Vec<BatchError>` (each has the edit's `index` and an `error`); `apply` fails with an `Error` that has `.code` and `.message`.
+- The AnalysAnt ledger writer uses the `analysant-core` crate, a plain dependency (there is no Cargo feature to turn it off).
 
-Line endings: CRLF and a BOM are kept (only the edited text changes) and a note with mixed endings is refused.
+Line endings: CRLF and a BOM are kept (only the edited text changes) and a note with mixed endings is refused with `Code::Encoding`.
+
+## Writing through a vault
+
+```rust
+use editant::{Edit, Operation, Scope, Vault};
+
+let dir = tempfile::tempdir().unwrap();
+let vault = Vault::open(dir.path()).unwrap();
+vault.write_atomic("n.md", b"## Plan\n\nold\n").unwrap();
+
+let edit = Edit {
+    heading_path: vec!["Plan".to_string()],
+    operation: Some(Operation::Replace),
+    scope: Scope::Section,
+    content: Some("new\n".to_string()),
+    ..Edit::default()
+};
+
+// `path` is relative to the vault root. Nothing is written by the preview.
+let p = vault.preview_sections("n.md", &[edit.clone()]).unwrap();
+// The same edits and the token write exactly the previewed bytes; a changed note is refused with `STALE`.
+vault.apply_sections("n.md", &[edit], &p.token).unwrap();
+assert!(vault.read_note("n.md").unwrap().contains("new"));
+```
+
+`Vault::open` takes a directory (it must exist); `preview_sections` returns a `VaultPreview` (`preview`, `token`, and `appended_ledger_events`, which is `None` unless the vault has a `.analysant/` directory), and fails with a `PreviewFailure` (the per-edit errors, or one other error). `apply_sections` returns a `CommitReceipt`. `Vault::commit_batch` applies several operations (`Op`) to several notes all together or not at all.
 
 ## Licence
 
