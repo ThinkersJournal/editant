@@ -10,7 +10,6 @@ description = "MCP server over a Markdown vault: read, search and edit notes by 
 readme = "../../README.md"
 keywords = ["mcp", "markdown", "obsidian", "notes", "server"]
 categories = ["command-line-utilities", "text-processing"]
-publish = false
 
 [lints]
 workspace = true

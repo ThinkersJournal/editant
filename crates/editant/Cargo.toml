@@ -10,7 +10,6 @@ description = "Safe, section-addressed editing of Markdown vaults: byte-preservi
 readme = "README.md"
 keywords = ["markdown", "editing", "vault", "transaction", "obsidian"]
 categories = ["text-processing", "filesystem"]
-publish = false
 
 [lints]
 workspace = true
