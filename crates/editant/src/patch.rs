@@ -1319,4 +1319,32 @@ mod tests {
             "{out:?}"
         );
     }
+
+    #[test]
+    fn appending_to_a_section_without_a_final_newline_starts_on_a_new_line() {
+        let e = Edit {
+            content: Some("x".into()),
+            ..edit(&["A"], Operation::Append)
+        };
+        assert_eq!(apply("# A\nold", vec![e]), "# A\nold\nx\n");
+    }
+
+    #[test]
+    fn appending_to_the_root_body_at_offset_zero_works() {
+        let e = Edit {
+            scope: Scope::Body,
+            content: Some("pre\n".into()),
+            ..edit(&[], Operation::Append)
+        };
+        assert_eq!(apply("# A\nx\n", vec![e]), "pre\n# A\nx\n");
+    }
+
+    #[test]
+    fn a_body_ending_in_an_unterminated_line_after_a_blank_line_is_replaced_whole() {
+        let e = Edit {
+            content: Some("new\n".into()),
+            ..edit(&["A"], Operation::Replace)
+        };
+        assert_eq!(apply("# A\nlead\n\nlast", vec![e]), "# A\nnew\n");
+    }
 }
