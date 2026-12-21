@@ -398,4 +398,42 @@ mod tests {
         let m = map(&[("target.md", "sub/target.md")]);
         assert_eq!(rewrite_body(body, "n.md", "n.md", &m), None);
     }
+
+    // ---- tests for the cargo-mutants survivors (see docs/MUTATION-RECORD.md) ----
+
+    #[test]
+    fn a_relative_destination_climbs_only_the_directories_not_shared() {
+        assert_eq!(relative_dest("a/b/n.md", "a/x.md"), "../x.md");
+        assert_eq!(relative_dest("a/n.md", "a/x.md"), "x.md");
+        assert_eq!(relative_dest("a/b/c/n.md", "a/x/y.md"), "../../x/y.md");
+        assert_eq!(relative_dest("n.md", "a/x.md"), "a/x.md");
+    }
+
+    #[test]
+    fn a_scheme_is_a_letter_then_letters_digits_plus_dot_or_dash_then_a_colon() {
+        for yes in ["mailto:x", "a+b.c-d:x", "h2:x", "https://x"] {
+            assert!(has_scheme(yes), "{yes}");
+        }
+        for no in ["a b:c", "a_b:c", "1a:x", "ab", "", ":x", "a/b:c", "a%:c"] {
+            assert!(!has_scheme(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn percent_escapes_decode_and_a_stray_percent_stays_literal() {
+        assert_eq!(percent_decode("%41").as_deref(), Some("A"));
+        assert_eq!(percent_decode("a%20b%2Fc").as_deref(), Some("a b/c"));
+        assert_eq!(percent_decode("100%").as_deref(), Some("100%"));
+        assert_eq!(percent_decode("%4").as_deref(), Some("%4"));
+        assert_eq!(percent_decode("%zz").as_deref(), Some("%zz"));
+        assert_eq!(percent_decode("%ff"), None);
+    }
+
+    #[test]
+    fn control_characters_are_percent_encoded() {
+        assert_eq!(percent_encode("a\tb"), "a%09b");
+        assert_eq!(percent_encode("a\nb"), "a%0Ab");
+        assert_eq!(percent_encode("a b"), "a%20b");
+        assert_eq!(percent_encode("é"), "é");
+    }
 }

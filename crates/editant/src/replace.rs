@@ -435,4 +435,45 @@ mod tests {
         };
         assert_eq!(errors("# A\nbody\n", vec![it]), vec![(0, Code::NotFound)]);
     }
+
+    // ---- tests for the cargo-mutants survivors (see docs/MUTATION-RECORD.md) ----
+
+    #[test]
+    fn hits_are_addressed_in_the_new_text_after_a_longer_earlier_replacement() {
+        let (out, hits) =
+            replace_text("aa bb\ncc dd\n", &[item("aa", "XXXXXX"), item("dd", "Y")]).unwrap();
+        assert_eq!(out, "XXXXXX bb\ncc Y\n");
+        assert_eq!(
+            hits[0],
+            [Hit {
+                line: 1,
+                text: "XXXXXX bb".into()
+            }]
+        );
+        assert_eq!(
+            hits[1],
+            [Hit {
+                line: 2,
+                text: "cc Y".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn hits_are_addressed_in_the_new_text_after_a_shorter_earlier_replacement() {
+        let (out, hits) = replace_text(
+            "aaaaaa bb\ncc dd\n",
+            &[item("aaaaaa", "X"), item("dd", "YYYY")],
+        )
+        .unwrap();
+        assert_eq!(out, "X bb\ncc YYYY\n");
+        assert_eq!(hits[1][0].line, 2);
+        assert_eq!(hits[1][0].text, "cc YYYY");
+    }
+
+    #[test]
+    fn matches_that_touch_without_overlapping_do_not_conflict_in_either_item_order() {
+        assert_eq!(apply("abcd", vec![item("ab", "X"), item("cd", "Y")]), "XY");
+        assert_eq!(apply("abcd", vec![item("cd", "Y"), item("ab", "X")]), "XY");
+    }
 }

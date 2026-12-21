@@ -711,7 +711,11 @@ mod tests {
             .resolve_heading(&["A".to_string(), "B".to_string()], None)
             .unwrap_err();
         assert_eq!(err.code, Code::Ambiguous);
-        assert!(err.message.contains("specify occurrence"), "{}", err.message);
+        assert!(
+            err.message.contains("specify occurrence"),
+            "{}",
+            err.message
+        );
 
         let doc = Document::parse("# A\n## B\n# C\n## B\n");
         let err = doc.resolve_heading(&["B".to_string()], None).unwrap_err();
