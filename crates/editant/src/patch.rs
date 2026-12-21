@@ -1345,6 +1345,6 @@ mod tests {
             content: Some("new\n".into()),
             ..edit(&["A"], Operation::Replace)
         };
-        assert_eq!(apply("# A\nlead\n\nlast", vec![e]), "# A\nnew\n");
+        assert_eq!(apply("# A\nlead\n\nx", vec![e]), "# A\nnew\n");
     }
 }
