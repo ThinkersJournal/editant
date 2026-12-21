@@ -22,11 +22,11 @@ let edit = Edit {
 
 // Preview: nothing is written; you get the result, a diff and a token.
 let p = preview("n.md", note, &[edit.clone()]).unwrap();
-assert!(p.diff.contains("+new"));
+assert_eq!(p.diff, "-old\n+new\n");
 
 // Apply: the same edits and the token give back exactly the previewed text ...
 let out = apply("n.md", note, &[edit.clone()], &p.token).unwrap();
-assert!(out.contains("new") && out.contains("keep"));
+assert_eq!(out, "## Plan\n\nnew\n\n## Notes\n\nkeep\n");
 
 // ... and a note that changed since the preview is refused, not overwritten.
 let err = apply("n.md", "## Plan\n\nsomeone else\n\n## Notes\n\nkeep\n", &[edit], &p.token).unwrap_err();
@@ -67,7 +67,7 @@ vault.apply_sections("n.md", &[edit], &p.token).unwrap();
 assert!(vault.read_note("n.md").unwrap().contains("new"));
 ```
 
-`Vault::open` takes a directory (it must exist); `preview_sections` returns a `VaultPreview` (`preview`, whose `diff` is the same line diff as above; `token`; and `appended_ledger_events`, which is `None` unless the vault has a `.analysant/` directory), and fails with a `PreviewFailure` (the per-edit errors, or one other error). `apply_sections` returns a `CommitReceipt`. `Vault::commit_batch` applies several operations (`Op`) to several notes all together or not at all.
+`Vault::open` takes a directory (it must exist); `preview_sections` returns a `VaultPreview` (`preview`, a `preview::Preview` whose `diff` is the same line diff as above; `token`; and `appended_ledger_events`, which is `None` unless the vault has a `.analysant/` directory), and fails with a `PreviewFailure` (the per-edit errors, or one other error). `Error`, `PreviewFailure`, `Preview`, `VaultPreview` and `CommitReceipt` implement `Debug` (and `Error` implements `std::error::Error`), so `unwrap`, `{:?}` and `?` work. A token is not used up by applying it: it is refused (`STALE`) only when the note, the edits or the path no longer match what was previewed, so an apply that changed the note cannot be repeated, while one that left the note byte-for-byte unchanged can. `apply_sections` returns a `CommitReceipt`. `Vault::commit_batch` applies several operations (`Op`) to several notes all together or not at all.
 
 ## Licence
 
