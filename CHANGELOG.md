@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3 - 2026-12-21 (allocated by pm-assist; docs only, not breaking)
 
 - Documentation: the `editant` README shows writing through a vault (`Vault::preview_sections` and `apply_sections`, with a second doctest) and says what the token binds, which `Edit` fields each operation needs, the error types, and that mixed line endings are refused with `ENCODING`.
 
