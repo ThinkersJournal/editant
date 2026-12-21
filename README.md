@@ -49,6 +49,8 @@ Korean upstream).
 Messages are newline-delimited JSON-RPC on stdio; a note path is an array of segments (`["n.md"]`, `["notes", "a.md"]`);
 a heading path lists the headings from the top, e.g. `["Plan"]` for `## Plan` (a leading `# Title` is not needed).
 
+Over stdio, send one JSON object per line: `initialize` (with `protocolVersion`, `capabilities` and `clientInfo`), then the notification `notifications/initialized`, then a standard MCP `tools/call` request whose `params` are the object below, for example `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"preview_sections","arguments":{...}}}`. The reply carries the result both as `structuredContent` and as JSON text in `content[0].text`.
+
 ```json
 {"name": "preview_sections", "arguments": {"edits": [
   {"path": ["n.md"], "heading_path": ["Plan"], "operation": "replace", "scope": "body", "content": "new text\n"}]}}
