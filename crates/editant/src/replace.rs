@@ -476,4 +476,16 @@ mod tests {
         assert_eq!(apply("abcd", vec![item("ab", "X"), item("cd", "Y")]), "XY");
         assert_eq!(apply("abcd", vec![item("cd", "Y"), item("ab", "X")]), "XY");
     }
+
+    #[test]
+    fn hits_after_a_longer_replacement_land_on_the_right_line_when_more_lines_follow() {
+        let (out, hits) = replace_text(
+            "aa bb\ncc dd\nee\nff\n",
+            &[item("aa", "XXXXXX"), item("dd", "Y")],
+        )
+        .unwrap();
+        assert_eq!(out, "XXXXXX bb\ncc Y\nee\nff\n");
+        assert_eq!(hits[1][0].line, 2);
+        assert_eq!(hits[1][0].text, "cc Y");
+    }
 }

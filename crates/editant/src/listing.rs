@@ -383,4 +383,11 @@ mod tests {
         let e = v.list_entries("", true, None, false).unwrap();
         assert_eq!(paths(&e), ["a.md"]);
     }
+
+    #[test]
+    fn years_before_year_one_format_through_the_negative_branch() {
+        assert_eq!(iso8601_utc(-62_167_219_200), "0000-01-01T00:00:00Z");
+        assert_eq!(iso8601_utc(-62_162_121_600), "0000-02-29T00:00:00Z");
+        assert_eq!(iso8601_utc(-62_162_035_200), "0000-03-01T00:00:00Z");
+    }
 }

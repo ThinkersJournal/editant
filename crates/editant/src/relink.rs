@@ -436,4 +436,10 @@ mod tests {
         assert_eq!(percent_encode("a b"), "a%20b");
         assert_eq!(percent_encode("é"), "é");
     }
+
+    #[test]
+    fn a_file_never_pairs_off_against_a_directory_segment_of_the_same_name() {
+        assert_eq!(relative_dest("a/x/n.md", "a/x"), "../x");
+        assert_eq!(relative_dest("x/n.md", "x"), "../x");
+    }
 }

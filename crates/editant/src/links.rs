@@ -868,4 +868,30 @@ mod tests {
     fn an_escaped_parenthesis_does_not_end_a_bare_destination() {
         assert_eq!(dests("[a](b\\)c.md)"), ["b\\)c.md"]);
     }
+
+    #[test]
+    fn a_destination_may_be_followed_by_spaces_before_the_closing_parenthesis() {
+        assert_eq!(dests("[a](b.md )"), ["b.md"]);
+        assert_eq!(dests("[a](b.md   \"t\"  )"), ["b.md"]);
+    }
+
+    #[test]
+    fn a_label_with_an_escaped_bracket_followed_by_a_bare_one_is_not_a_reference() {
+        assert!(links("[ab\\][c]: d.md\n").is_empty());
+    }
+
+    #[test]
+    fn an_empty_reference_label_on_a_later_line_is_not_a_reference() {
+        assert!(links("para\n\n[]: b.md\n").is_empty());
+    }
+
+    #[test]
+    fn an_escaped_bracket_inside_an_angled_destination_keeps_the_rest_of_it() {
+        assert_eq!(dests("[a](<b\\>c>)"), ["b\\>c"]);
+    }
+
+    #[test]
+    fn an_escaped_parenthesis_early_in_a_bare_destination_keeps_the_rest_of_it() {
+        assert_eq!(dests("[a](b\\)c)"), ["b\\)c"]);
+    }
 }
