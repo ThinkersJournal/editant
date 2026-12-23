@@ -662,4 +662,64 @@ mod tests {
             assert_eq!(j, i, "entry {i} ({:?}) resolved elsewhere", e.heading_path);
         }
     }
+
+    // ---- tests for the cargo-mutants survivors (see docs/MUTATION-RECORD.md) ----
+
+    #[test]
+    fn source_len_is_the_byte_length_of_the_parsed_source() {
+        assert_eq!(Document::parse("abc").source_len(), 3);
+        assert_eq!(Document::parse("é\n# A\n").source_len(), 7);
+    }
+
+    #[test]
+    fn the_first_body_line_follows_the_closing_frontmatter_fence() {
+        let src = "---\na: 1\n---\n# A\n";
+        let (span, first_body) = detect_frontmatter(src, &line_spans(src));
+        assert_eq!(span.map(|s| (s.start, s.end)), Some((0, 13)));
+        assert_eq!(first_body, 3);
+    }
+
+    #[test]
+    fn a_fence_opens_with_three_or_more_markers_only() {
+        assert!(Fence::opens("``").is_none());
+        assert!(Fence::opens("~~").is_none());
+        assert!(Fence::opens("```").is_some());
+        assert_eq!(Fence::opens("~~~~").map(|f| f.len), Some(4));
+    }
+
+    #[test]
+    fn only_a_backtick_fence_refuses_a_backtick_in_its_info_string() {
+        assert!(Fence::opens("``` a`b").is_none());
+        assert!(Fence::opens("~~~ a`b").is_some());
+        assert!(Fence::opens("```rust").is_some());
+    }
+
+    #[test]
+    fn a_fence_closes_only_with_enough_markers_and_nothing_after() {
+        let f = Fence::opens("```").unwrap();
+        assert!(f.closes("```"));
+        assert!(f.closes("````  "));
+        assert!(!f.closes("``"));
+        assert!(!f.closes("```x"));
+        assert!(!f.closes("~~~"));
+    }
+
+    #[test]
+    fn an_ambiguous_full_path_asks_for_an_occurrence_and_a_suffix_match_for_the_outline_address() {
+        let doc = Document::parse("# A\n## B\n## B\n");
+        let err = doc
+            .resolve_heading(&["A".to_string(), "B".to_string()], None)
+            .unwrap_err();
+        assert_eq!(err.code, Code::Ambiguous);
+        assert!(
+            err.message.contains("specify occurrence"),
+            "{}",
+            err.message
+        );
+
+        let doc = Document::parse("# A\n## B\n# C\n## B\n");
+        let err = doc.resolve_heading(&["B".to_string()], None).unwrap_err();
+        assert_eq!(err.code, Code::Ambiguous);
+        assert!(err.message.contains("suffix-matches 2"), "{}", err.message);
+    }
 }

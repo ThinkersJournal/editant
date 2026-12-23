@@ -120,3 +120,26 @@ fn a_note_with_mixed_endings_is_refused_by_preview_and_apply_and_nothing_is_chan
         );
     }
 }
+
+#[test]
+fn a_token_is_not_consumed_it_is_refused_only_when_the_note_no_longer_matches() {
+    // An edit that changes the note: after it is applied the note differs, so the same token is refused.
+    let e = [edit("B", "BETA\n")];
+    let t = preview("n.md", NOTE, &e).unwrap().token;
+    let once = apply("n.md", NOTE, &e, &t).unwrap();
+    assert_eq!(apply("n.md", &once, &e, &t).unwrap_err().code, Code::Stale);
+    // The same call against the unchanged note is accepted again: apply is a pure function of its inputs.
+    assert_eq!(apply("n.md", NOTE, &e, &t).unwrap(), once);
+
+    // An edit that leaves the note byte-for-byte as it was: the token still matches afterwards, so applying again is accepted.
+    let same = [edit("B", "\nbeta\n\n")];
+    assert_eq!(
+        patch_sections(NOTE, &same).unwrap(),
+        NOTE,
+        "the fixture edit must be a no-op"
+    );
+    let t2 = preview("n.md", NOTE, &same).unwrap().token;
+    let first = apply("n.md", NOTE, &same, &t2).unwrap();
+    assert_eq!(first, NOTE);
+    assert_eq!(apply("n.md", &first, &same, &t2).unwrap(), NOTE);
+}

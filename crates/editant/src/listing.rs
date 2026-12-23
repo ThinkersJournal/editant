@@ -340,4 +340,54 @@ mod tests {
         assert_eq!(iso8601_utc(0), "1970-01-01T00:00:00Z");
         assert_eq!(iso8601_utc(1_700_000_000), "2023-11-14T22:13:20Z");
     }
+
+    // ---- tests for the cargo-mutants survivors (see docs/MUTATION-RECORD.md) ----
+
+    #[test]
+    fn epoch_seconds_format_as_iso_8601_utc() {
+        for (secs, text) in [
+            (0, "1970-01-01T00:00:00Z"),
+            (1_000_000_000, "2001-09-09T01:46:40Z"),
+            (951_782_400, "2000-02-29T00:00:00Z"),
+            (951_868_800, "2000-03-01T00:00:00Z"),
+            (1_709_164_800, "2024-02-29T00:00:00Z"),
+            (1_709_251_200, "2024-03-01T00:00:00Z"),
+            (1_735_689_599, "2024-12-31T23:59:59Z"),
+            (4_107_542_400, "2100-03-01T00:00:00Z"),
+            (-1, "1969-12-31T23:59:59Z"),
+            (-31_536_000, "1969-01-01T00:00:00Z"),
+        ] {
+            assert_eq!(iso8601_utc(secs), text, "{secs}");
+        }
+    }
+
+    #[test]
+    fn a_listed_note_carries_its_modification_time() {
+        let (dir, v) = vault_with(&[("a.md", "x")]);
+        let when = UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        std::fs::File::options()
+            .write(true)
+            .open(dir.path().join("a.md"))
+            .unwrap()
+            .set_modified(when)
+            .unwrap();
+        let e = v.list_entries("", false, None, false).unwrap();
+        assert_eq!(e[0].modified, "2001-09-09T01:46:40Z");
+    }
+
+    #[test]
+    fn only_note_files_are_listed() {
+        let (dir, v) = vault_with(&[("a.md", "x")]);
+        std::fs::write(dir.path().join("b.txt"), "y").unwrap();
+        std::fs::write(dir.path().join("c.png"), "z").unwrap();
+        let e = v.list_entries("", true, None, false).unwrap();
+        assert_eq!(paths(&e), ["a.md"]);
+    }
+
+    #[test]
+    fn years_before_year_one_format_through_the_negative_branch() {
+        assert_eq!(iso8601_utc(-62_167_219_200), "0000-01-01T00:00:00Z");
+        assert_eq!(iso8601_utc(-62_162_121_600), "0000-02-29T00:00:00Z");
+        assert_eq!(iso8601_utc(-62_162_035_200), "0000-03-01T00:00:00Z");
+    }
 }

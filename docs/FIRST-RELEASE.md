@@ -1,13 +1,13 @@
 # First-release readiness (a check, not a publish)
 
-Asked by pm-ants, 2026-12-18, modelled on sortant's `docs/FIRST-RELEASE.md`. **Nothing is published; `publish = false` stays
-on both crates until the maintainers lift it.** Measured at `origin/main` 5f9fbbb..a01d0aa (0.2.10; the later state is in the rows below and the changelog), rustc 1.100.1, Windows 11.
+Asked by pm-ants, 2026-12-18, modelled on sortant's `docs/FIRST-RELEASE.md`. **Nothing is published yet; `publish = false` is lifted on both crates
+and the publish itself is the maintainers' step.** Measured at `origin/main` 5f9fbbb..a01d0aa (0.2.10; the later state is in the rows below and the changelog), rustc 1.100.1, Windows 11.
 PASS / GAP (needs a decision or work) / NOT MEASURED. Open items are collected at the end.
 
 | # | Item | Verdict | Evidence |
 |---|---|---|---|
 | 1 | Name on crates.io | PASS, decided | `editant` exists: `0.0.0` placeholder, owner `ciresnave`, repository ThinkersJournal/editant; `editant-server` does not exist (crates.io API, 2026-12-18). Decided 2026-12-18: the library takes the plain name `editant` (the placeholder already holds it) and the program is `editant-server`; the library was renamed from `editant-core` before any release. Nothing is published or tagged yet |
-| 2 | What is published | PASS (prepared) | Two crates, both still `publish = false` (the maintainers lift it). `editant-server` now depends on `editant` with `version = "0.2"` plus the path (`^0.2` covers every 0.2.x; a 0.3 release must edit it, cargo refuses otherwise). `editant` first |
+| 2 | What is published | PASS (prepared) | Two crates, `publish = false` lifted (the maintainers publish). `editant-server` now depends on `editant` with `version = "0.2"` plus the path (`^0.2` covers every 0.2.x; a 0.3 release must edit it, cargo refuses otherwise). `editant` first |
 | 3 | Crate metadata | FIXED | `description`, `repository`, `readme`, `keywords`, `categories` on both crates (`homepage`/`documentation` left unset: the repository is the homepage, docs.rs the documentation) |
 | 4 | Licence | FIXED, see "Licence provenance" below | `MIT`, the upstream notice kept and shipped in both packages (`THIRD-PARTY.md`, `LICENSE-MIT`, `LICENSE-APACHE` copied into each crate directory; a test fails if a copy drifts) |
 | 5 | MSRV | FIXED, measured | `rust-version = "1.89"`. Measured on Windows at a01d0aa: `cargo +1.89 test --workspace --ignore-rust-version` passes entirely (core lib 253, byte_preservation 6, ledger_write 10, preview 8, server lib 211, api 32, e2e 2, http 20, oauth 3). On 1.88 the locked `uuid 1.29.3` fails to compile (`eq_ignore_ascii_case` not const), and `serde-saphyr 3.1.0` and `uuid` declare 1.89, so the floor is the dependencies', not EditAnt's. CI job `msrv (1.89)` keeps it true; the pinned development toolchain (1.100.1) is separate |

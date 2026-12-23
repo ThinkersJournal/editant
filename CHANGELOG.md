@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4 - 2026-12-23 (allocated by pm-assist; tests, docs and release prep, not breaking)
+
+- Tests and docs: seven property tests for path handling (`crates/editant/tests/path_properties.rs`); eight new tests for `patch.rs` from a `cargo-mutants` run; `docs/fresh-eyes-trial.md` describes the post-publish README trial. A read-only vault previews but does not apply (`crates/editant/tests/read_only.rs`). The lockfile is refreshed (tokio 1.55.0 and five other packages). `cargo-mutants` runs on seven more core files, with new tests for the survivors (`docs/MUTATION-RECORD.md`).
+
 ## 0.4.3 - 2026-12-21 (allocated by pm-assist; docs only, not breaking)
 
 - Documentation: the `editant` README shows writing through a vault (`Vault::preview_sections` and `apply_sections`, with a second doctest) and says what the token binds, which `Edit` fields each operation needs, the error types, and that mixed line endings are refused with `ENCODING`.
@@ -23,7 +27,7 @@
 
 ## 0.2.16 - 2026-12-18 (allocated by pm-assist; fix and tests, not breaking)
 
-- `set_property` / `remove_property` (and so `edit_properties`): keys written with an escape or quotes (`"a\tb"`, a BOM, `'it''s'`) or with a leading dash (`-a`) are now found by both. A key the scanner cannot locate (an explicit `? key` entry) is refused with `FRONTMATTER_PARSE`, naming the key and saying nothing was changed.
+- `set_property` / `remove_property` (and so `edit_properties`): keys written with an escape or quotes (`"a\tb"`, a BOM, `'it''s'`) or with a leading dash (`-a`) are found by both. A key the scanner cannot locate (an explicit `? key` entry) is refused with `FRONTMATTER_PARSE`, naming the key and saying nothing was changed.
 
 ## 0.2.15 - 2026-12-18 (allocated by pm-assist; tests and docs only, not breaking)
 

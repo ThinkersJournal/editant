@@ -126,19 +126,19 @@ module's `tests`): `with_frontmatter_writes_exactly_one_newline_after_the_yaml`,
 `set_property` itself is now proven by the tests above on: exact output for a plain key, a list value, a flush-left
 list, a blank line inside and after a value, nested and quoted keys, and refusal of broken YAML.
 
-### The guards, and what trying to break them found (pm-ants TASK 2026-12-18)
+### The guards, and the corpus run against them (pm-ants TASK 2026-12-18)
 
-A corpus run (35 keys, 32 values, set on an absent and an existing key, remove) found inputs the line scanner gets wrong,
-each caught by a guard before anything is written:
+A corpus run (35 keys, 32 values, set on an absent and an existing key, remove) covered inputs the line scanner and
+the guards must handle; each is held by a guard before anything is written:
 
-- a value continued on **unindented** lines (`a: [1,` then `2]`, or a quoted scalar over two lines): `set_property` and
-  `remove_property` of `a` produce broken YAML, and `verify_set` / `verify_remove` refuse (`FrontmatterParse`);
-- a key whose written form is escaped or odd (`"a\tb"`, a BOM, a newline, a leading `-` as in `-a`): the scanner does not
-  find the existing key, `set_property` would append a second copy, and `verify_set` refuses on the duplicate key.
+- a value continued on **unindented** lines (`a: [1,` then `2]`, or a quoted scalar over two lines): `verify_set` /
+  `verify_remove` refuse (`FrontmatterParse`) an edit that would leave broken YAML;
+- a key whose written form is escaped or odd (`"a\tb"`, a BOM, a newline, a leading `-` as in `-a`): the scanner finds
+  the existing key, and `verify_set` refuses an edit that would leave a duplicate key.
 
-Both are pinned by tests that fail if the guard is removed. The scanner now reads such keys (below), and `set_property` and `remove_property` refuse a key they cannot locate with `FRONTMATTER_PARSE`, naming it.
+Both are pinned by tests that fail if the guard is removed. The scanner reads such keys (below), and `set_property` and `remove_property` refuse a key they cannot locate with `FRONTMATTER_PARSE`, naming it.
 
-### Frontmatter keys: what the scanner reads now, and the writer audit
+### Frontmatter keys: what the scanner reads, and the writer audit
 
 Behaviour: `is_top_level_key` reads a quoted key the way YAML does (closing quote found with escapes, then un-escaped) and
 treats only `-` followed by whitespace as a list item; `set_property` / `remove_property` refuse, with
@@ -166,3 +166,38 @@ catch and none of those writers does.
 - `vault.rs`: 97 mutants, 76 caught, 7 unviable, 14 missed. Eight new tests (and one Windows-only test) pin the misses: `is_read_only`, the link checks (`links_into_protected`: a path through no link, a linked `.git` protects only its target, a chain of exactly 40 links resolves and 41 do not), the short-name shapes, `remove_empty_dir` (removes an empty directory, spares a protected one and the root), `read_note` of a missing note or a directory, `ledger_lock` failing for a reason other than "exists", and a note that cannot be opened. Re-run over the affected functions: 56 mutants, 51 caught, 1 unviable, 4 missed; the survivor in `read_note` (the new `is_dir` guard) has the Windows-only test, which has not been re-run against that mutant yet.
 - One behaviour change came out of it: reading a directory as a note answers `NOT_FOUND` on Windows as it does on Unix (it was `IO` there).
 - Left, argued and not proven: `fsync_parent` (best effort, `let _ =` discards the result, so no test can see it) and the `"."` arm of `follow_links` (`resolve_rel` drops `.` components and link targets skip `CurDir`, so the arm is not reached).
+
+## cargo-mutants on the rest of the core library (2026-12-21 to 2026-12-23, Windows, one job)
+
+Each run started from a detached worktree at a committed SHA with its own target directory. "Caught" means a test failed; "timeout" means the test run hit the limit (the limit and the unmutated baseline are given where they differ).
+
+| File | SHA | Mutants | Caught | Unviable | Timeout | Missed |
+|---|---|---|---|---|---|---|
+| `patch.rs` | 87fb72e | 160 | 143 | 3 | 3 | 11 |
+| `patch.rs` rerun (eight new tests) | 55d4379 | 100 | 90 | 1 | 3 | 6 |
+| `patch.rs` rerun (three more tests) | 6cf77dd | 79 | 75 | 1 | 0 | 3 |
+| `patch.rs` `blank_run_start` | 13bbfe0 | 17 | 16 | 0 | 0 | 1 |
+| `section.rs` | 87fb72e | 5 | 4 | 1 | 0 | 0 |
+| `document.rs` | 87fb72e | 113 | 94 | 9 | 0 | 10 |
+| `document.rs` rerun (six new tests) | e80e261 | 56 | 52 | 3 | 0 | 1 |
+| `replace.rs` | 3fb4533 | 52 | 46 | 2 | 0 | 4 |
+| `replace.rs` rerun | 037e690 | 33 | 29 | 2 | 0 | 2 |
+| `relink.rs` | 3fb4533 | 55 | 47 | 2 | 1 | 5 |
+| `relink.rs` rerun | 037e690 | 37 | 33 | 1 | 2 | 1 |
+| `listing.rs` | 3fb4533 | 91 | 80 | 1 | 0 | 10 |
+| `listing.rs` rerun | 037e690 | 82 | 80 | 0 | 0 | 2 |
+| `links.rs` | 3fb4533 | 332 | 198 | 51 | 39 | 44 |
+| `links.rs` rerun (14 new tests, limit 120 s) | 553f7c2 | 194 | 136 | 22 | 26 | 10 |
+
+Baselines (unmutated test run): 5 to 13 s. The three `patch.rs` timeouts (`blank_run_end` line 366, `append_pos` line 430 twice) were rerun at a 900 s limit against a 5 s baseline and still time out: they are hangs, not caught by an assertion. The other timeouts (`relink.rs`, `links.rs`) are `+=` mutants of a loop counter that make the loop stand still or run backwards; they ran at limits of 30 to 120 s against a 6 s baseline and are probable hangs, not confirmed at a longer limit.
+
+New tests after each run are in the matching test module (`patch.rs`, `document.rs`, `replace.rs`, `relink.rs`, `listing.rs`, `links.rs`). The last round of tests (a destination followed by spaces before `)`, a label with an escaped and a bare bracket, an empty label on a later line, escapes in angled and bare destinations, a file against a directory of the same name, years before year one, replacement hits with more lines after them) was added after the reruns above and has not been mutation-tested: `replace.rs` 109, `relink.rs` 103, `listing.rs` 184 (two mutants), `links.rs` 184 (the `&&` one), 218, 224, 270 and 282.
+
+Survivors argued equivalent (reasoned, not proven):
+
+- `patch.rs` 530:21 and `replace.rs` 174:21 (`i + 1` to `i * 1` in the overlap loop): the pair `j == i` is skipped by the same-edit check that follows.
+- `patch.rs` 375:15 (`pos > start` to `pos >= start` in `blank_run_start`): it only runs when the span holds a non-blank line, so `pos` cannot reach `start`.
+- `document.rs` 394:17 (`trailing > 0` to `>= 0` in `parse_atx`): with no trailing `#` the branch returns the already-trimmed text unchanged.
+- `links.rs` 184:22 (`after > k` to `>=`): with no space after the destination the next byte is `)` or a control character, and a control character fails the same way in `parse_title` and in the check that follows.
+- `links.rs` 267:23 (`k + 1` in the angled branch of `parse_dest`): it only changes where the scan for `>` starts, over a byte already known to be `<`.
+- `links.rs` 96:21 and 96:70 (guard in `scan_inline`): a `!` followed by an unmasked `[` that is itself masked cannot occur, because masks start at a backtick or at the label's own `[`.

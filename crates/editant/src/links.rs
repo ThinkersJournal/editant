@@ -768,4 +768,130 @@ mod tests {
             "# H\n\n[a](NEW#top) text ![i](NEW)\n\n[r]: NEW \"t\"\n\n`[k](old/k.md)`\n"
         );
     }
+
+    // ---- tests for the cargo-mutants survivors (see docs/MUTATION-RECORD.md) ----
+
+    fn kinds(body: &str) -> Vec<LinkKind> {
+        links(body).into_iter().map(|o| o.kind).collect()
+    }
+
+    #[test]
+    fn an_escaped_opening_bracket_starts_no_link() {
+        assert!(links("\\[a](b.md)").is_empty());
+        assert!(links("see \\[a](b.md) here").is_empty());
+    }
+
+    #[test]
+    fn an_escaped_bang_leaves_an_inline_link_not_an_image() {
+        let l = links("\\![a](b.md)");
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].kind, LinkKind::Inline);
+        assert_eq!(l[0].span.start, 2);
+    }
+
+    #[test]
+    fn an_escaped_closing_bracket_does_not_close_the_link_text() {
+        assert!(links("[a\\](b.md)").is_empty());
+        assert_eq!(dests("[a\\]b](c.md)"), ["c.md"]);
+    }
+
+    #[test]
+    fn a_bang_before_an_escaped_bracket_is_not_an_image_opener() {
+        assert!(links("!\\[a](b.md)").is_empty());
+    }
+
+    #[test]
+    fn a_bang_at_the_end_of_the_text_is_just_text() {
+        assert!(links("wow!").is_empty());
+        assert_eq!(dests("wow! [a](b.md)"), ["b.md"]);
+    }
+
+    #[test]
+    fn a_failed_image_does_not_hide_a_link_that_starts_right_after_it() {
+        assert_eq!(dests("xx ![[b](c.md)"), ["c.md"]);
+        assert_eq!(kinds("xx ![[b](c.md)"), [LinkKind::Inline]);
+    }
+
+    #[test]
+    fn an_unterminated_destination_is_no_link_whether_or_not_a_space_follows() {
+        assert!(links("[a](b.md").is_empty());
+        assert!(links("[a](b.md ").is_empty());
+        assert!(links("[a](b.md \"t\"").is_empty());
+        assert_eq!(dests("[a](b.md \"t\")"), ["b.md"]);
+    }
+
+    #[test]
+    fn a_reference_definition_is_a_link() {
+        let l = links("[a]: b.md\n");
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].kind, LinkKind::RefDef);
+        assert_eq!(l[0].dest, "b.md");
+        assert_eq!(l[0].span, 0..9);
+        assert_eq!(dests("  [a]: b.md \"title\"\n"), ["b.md"]);
+    }
+
+    #[test]
+    fn an_angled_reference_destination_keeps_its_brackets_out_of_the_path() {
+        let l = links("[a]: <b c.md>\n");
+        assert_eq!(l.len(), 1);
+        assert!(l[0].angled);
+        assert_eq!(l[0].dest, "b c.md");
+        assert_eq!(dests("[a]: <b.md> \"t\"\n"), ["b.md"]);
+    }
+
+    #[test]
+    fn a_reference_definition_indented_four_spaces_inside_a_paragraph_is_text() {
+        assert!(links("para\n    [a]: b.md\n").is_empty());
+    }
+
+    #[test]
+    fn a_reference_label_may_hold_an_escaped_bracket_but_not_a_bare_one() {
+        assert_eq!(dests("[a\\]b]: c.md\n"), ["c.md"]);
+        assert!(links("[a[b]: c.md\n").is_empty());
+    }
+
+    #[test]
+    fn a_reference_definition_needs_a_nonempty_destination_and_no_junk_after() {
+        assert!(links("[a]: <>\n").is_empty());
+        assert!(links("[a]: b.md \"t\" junk\n").is_empty());
+        assert!(links("[a]: b.md junk\n").is_empty());
+        assert_eq!(dests("[a]: b.md   \n"), ["b.md"]);
+    }
+
+    #[test]
+    fn an_escape_inside_an_angled_destination_is_skipped_and_a_newline_ends_it() {
+        assert_eq!(dests("[a](<b\\>c.md>)"), ["b\\>c.md"]);
+        assert!(links("[a](<b\nc>)").is_empty());
+    }
+
+    #[test]
+    fn an_escaped_parenthesis_does_not_end_a_bare_destination() {
+        assert_eq!(dests("[a](b\\)c.md)"), ["b\\)c.md"]);
+    }
+
+    #[test]
+    fn a_destination_may_be_followed_by_spaces_before_the_closing_parenthesis() {
+        assert_eq!(dests("[a](b.md )"), ["b.md"]);
+        assert_eq!(dests("[a](b.md   \"t\"  )"), ["b.md"]);
+    }
+
+    #[test]
+    fn a_label_with_an_escaped_bracket_followed_by_a_bare_one_is_not_a_reference() {
+        assert!(links("[ab\\][c]: d.md\n").is_empty());
+    }
+
+    #[test]
+    fn an_empty_reference_label_on_a_later_line_is_not_a_reference() {
+        assert!(links("para\n\n[]: b.md\n").is_empty());
+    }
+
+    #[test]
+    fn an_escaped_bracket_inside_an_angled_destination_keeps_the_rest_of_it() {
+        assert_eq!(dests("[a](<b\\>c>)"), ["b\\>c"]);
+    }
+
+    #[test]
+    fn an_escaped_parenthesis_early_in_a_bare_destination_keeps_the_rest_of_it() {
+        assert_eq!(dests("[a](b\\)c)"), ["b\\)c"]);
+    }
 }
