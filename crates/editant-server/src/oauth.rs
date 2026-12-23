@@ -88,8 +88,10 @@ impl Default for Persisted {
 /// that issued it, never more.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scopes {
+    /// The credential may read notes.
     #[serde(default)]
     pub read: bool,
+    /// The credential may write notes.
     #[serde(default)]
     pub write: bool,
     /// Minted for the transfer API rather than issued by the authorization

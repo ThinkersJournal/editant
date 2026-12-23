@@ -4,6 +4,7 @@
 //! Tool bodies stay thin and call into `editant`. Writes are serialized and made
 //! exclusive with reads by an in-process readers-writer lock; reads run
 //! concurrently.
+#![deny(missing_docs)]
 
 mod api;
 mod cjk_fold;

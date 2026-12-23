@@ -43,7 +43,9 @@ pub struct OutlineEntry {
     /// to this heading; its last element is the heading's own title, and it is
     /// a single element whenever the bare title suffices.
     pub heading_path: Vec<String>,
+    /// Heading level, 1-6 (the number of leading `#`).
     pub level: u8,
+    /// 1-based line number of the heading.
     pub line: usize,
     /// 1-based position among headings sharing the identical full path; `None`
     /// unless even the full path is duplicated and `resolve_heading` needs it.

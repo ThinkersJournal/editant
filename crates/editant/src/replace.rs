@@ -20,7 +20,9 @@ use crate::text::{line_starts, normalize_newlines};
 pub struct Replacement {
     /// The section to search in; empty addresses the whole note body.
     pub heading_path: Vec<String>,
+    /// 1-based pick among headings with an identical heading path, when the path is ambiguous.
     pub occurrence: Option<usize>,
+    /// Whether the search covers the section's lead body only or the whole subtree.
     pub scope: Scope,
     /// The literal string to find. Must not be empty.
     pub find: String,
@@ -30,6 +32,7 @@ pub struct Replacement {
     pub replace_all: bool,
     /// Assert the match count; all matches are replaced when it holds.
     pub expected_count: Option<usize>,
+    /// When set, the item is rejected unless it equals the searched section's current content hash.
     pub expected_hash: Option<String>,
 }
 

@@ -47,6 +47,7 @@ pub struct LinkOccurrence {
     pub suffix: String,
     /// Whether the destination is wrapped in `<...>` (may then contain spaces).
     pub angled: bool,
+    /// Which link syntax produced this occurrence.
     pub kind: LinkKind,
 }
 
@@ -893,5 +894,21 @@ mod tests {
     #[test]
     fn an_escaped_parenthesis_early_in_a_bare_destination_keeps_the_rest_of_it() {
         assert_eq!(dests("[a](b\\)c)"), ["b\\)c"]);
+    }
+
+    #[test]
+    fn a_title_needs_whitespace_before_it() {
+        assert!(links("[a](<b.md>\"t\")").is_empty());
+        assert_eq!(dests("[a](<b.md> \"t\")"), ["b.md"]);
+    }
+
+    #[test]
+    fn a_destination_may_start_on_the_line_after_the_opening_parenthesis() {
+        assert_eq!(dests("[a](\n<b.md>)"), ["b.md"]);
+    }
+
+    #[test]
+    fn a_reference_destination_does_not_start_on_the_next_line() {
+        assert!(links("[a]:\n<b.md>\n").is_empty());
     }
 }

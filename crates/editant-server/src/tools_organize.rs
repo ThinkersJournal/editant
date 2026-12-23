@@ -112,6 +112,7 @@ fn check_move_collisions(pairs: &[(usize, String, String)], errors: &mut Vec<Api
 
 // --- requests / responses ---------------------------------------------------
 
+/// Request to delete notes or directories.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct DeleteNotesRequest {
@@ -126,12 +127,16 @@ pub struct DeleteNotesRequest {
     pub prune_empty: bool,
 }
 
+/// Result of a delete_notes call.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct DeleteNotesResponse {
+    /// Whether the batch succeeded; false when any item has an error.
     pub ok: bool,
+    /// The items deleted, or planned on a dry run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deleted: Vec<DeletedItem>,
+    /// Per-item errors; when present, nothing was deleted.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<ApiError>,
     /// Directories removed because the batch emptied them (prune_empty).
@@ -145,18 +150,24 @@ pub struct DeleteNotesResponse {
     pub sync_warning: Option<String>,
 }
 
+/// One deleted item and where it went.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct DeletedItem {
+    /// The deleted note or directory.
     pub path: VaultPath,
+    /// Where the item was moved in the trash.
     pub trashed_to: VaultPath,
 }
 
+/// Request to move or rename notes or directories.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct MoveNotesRequest {
+    /// The moves to perform, each from a source to a destination.
     #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
     pub moves: Vec<MoveItem>,
+    /// Replace an existing destination instead of reporting a conflict.
     #[serde(default)]
     pub overwrite: bool,
     /// Validate and report what would happen without writing anything.
@@ -171,6 +182,7 @@ pub struct MoveNotesRequest {
     pub update_links: bool,
 }
 
+/// One move: a source and either a destination path or a destination directory.
 #[derive(Debug, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct MoveItem {
@@ -186,12 +198,16 @@ pub struct MoveItem {
     pub into: Option<VaultPath>,
 }
 
+/// Result of a move_notes call.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct MoveResponse {
+    /// Whether the batch succeeded; false when any item has an error.
     pub ok: bool,
+    /// The moves performed, or planned on a dry run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub moved: Vec<MovedItem>,
+    /// Per-item errors; when present, nothing was moved.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<ApiError>,
     /// Directories removed because the batch emptied them (prune_empty).
@@ -209,10 +225,13 @@ pub struct MoveResponse {
     pub sync_warning: Option<String>,
 }
 
+/// One performed move.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct MovedItem {
+    /// The source path.
     pub from: VaultPath,
+    /// The destination path.
     pub to: VaultPath,
 }
 

@@ -42,6 +42,7 @@ const MAX_QUERY_BYTES: usize = 1024;
 
 // --- list_notes -------------------------------------------------------------
 
+/// Request to list notes and directories.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ListNotesRequest {
@@ -49,34 +50,47 @@ pub struct ListNotesRequest {
     /// the vault root.
     #[serde(default)]
     pub directory: VaultPath,
+    /// Whether to include nested directories; defaults to true.
     #[serde(default = "default_recursive")]
     pub recursive: bool,
+    /// Glob that selects notes by path, for example `daily/**/*.md`.
     #[serde(default)]
     pub glob: Option<String>,
+    /// Whether to list directories as well as notes.
     #[serde(default)]
     pub include_dirs: bool,
+    /// Maximum items to return, 1 to 1000; defaults to 200.
     #[serde(default = "default_list_limit")]
     #[schemars(range(min = 1, max = 1000))] // server-enforced, see limit_bounds
     pub limit: usize,
+    /// The `next_cursor` of the previous page, to continue after it.
     #[serde(default)]
     pub cursor: Option<String>,
 }
 
+/// Result of a list_notes call.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ListNotesResponse {
+    /// The listed items, sorted by path.
     pub items: Vec<ListItem>,
+    /// Cursor to pass to fetch the next page; omitted on the last page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
 }
 
+/// One listed note or directory.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ListItem {
+    /// The item path.
     pub path: VaultPath,
+    /// Whether the item is a note or a directory.
     pub kind: ItemKind,
+    /// Size in bytes; omitted for directories.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<u64>,
+    /// Last modification time of the item.
     pub modified_time: String,
 }
 
@@ -85,60 +99,81 @@ pub struct ListItem {
 #[serde(rename_all = "lowercase")]
 #[schemars(crate = "rmcp::schemars")]
 pub enum ItemKind {
+    /// A note.
     Note,
+    /// A directory.
     Dir,
 }
 
 // --- search_notes -----------------------------------------------------------
 
+/// Where search_notes looks for the query.
 #[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 #[schemars(crate = "rmcp::schemars")]
 pub enum SearchMode {
+    /// Match the query against note bodies.
     Content,
+    /// Match the query against note paths.
     Filename,
+    /// Match the query against note bodies and paths.
     #[default]
     Both,
 }
 
+/// Request to search notes.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct SearchNotesRequest {
+    /// Keywords, separated by whitespace; a note must contain all of them.
     #[serde(default)]
     pub query: Option<String>,
+    /// Whether the query matches note content, path, or both; defaults to both.
     #[serde(default)]
     pub mode: SearchMode,
+    /// Frontmatter fields that must equal these values; a list field matches when it contains the value.
     #[serde(default)]
     pub frontmatter: Option<Map<String, Value>>,
+    /// Frontmatter keys that must be present (true) or absent (false).
     #[serde(default)]
     pub frontmatter_exists: Option<Map<String, Value>>,
+    /// Maximum items to return, 1 to 100; defaults to 20.
     #[serde(default = "default_search_limit")]
     #[schemars(range(min = 1, max = 100))] // server-enforced, see limit_bounds
     pub limit: usize,
+    /// Lines of context shown on each side of the first match in the snippet; defaults to 2.
     #[serde(default = "default_context_lines")]
     pub context_lines: usize,
+    /// The `next_cursor` of the previous page, to continue after it.
     #[serde(default)]
     pub cursor: Option<String>,
 }
 
+/// Result of a search_notes call.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct SearchNotesResponse {
+    /// The matching notes, sorted by path.
     pub items: Vec<SearchItem>,
+    /// Cursor to pass to fetch the next page; omitted on the last page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
 }
 
+/// One matching note.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct SearchItem {
+    /// The note path.
     pub path: VaultPath,
+    /// The first matching lines with their context; present for a content match.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub snippet: Option<String>,
     /// Number of body lines with a keyword hit; the snippet shows only the
     /// first, so a value > 1 means there is more than what the snippet shows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub match_count: Option<usize>,
+    /// The values of the filtered frontmatter fields the note has; present when a frontmatter filter was given.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub frontmatter: Option<Value>,
 }

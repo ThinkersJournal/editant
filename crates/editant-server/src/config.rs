@@ -96,7 +96,9 @@ pub enum Transport {
 /// A selectable transport, before any HTTP config is resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportKind {
+    /// MCP over stdio.
     Stdio,
+    /// MCP over Streamable HTTP.
     Http,
 }
 

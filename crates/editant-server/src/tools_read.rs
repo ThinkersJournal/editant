@@ -26,7 +26,9 @@ fn default_true() -> bool {
 #[serde(rename_all = "lowercase")]
 #[schemars(crate = "rmcp::schemars")]
 pub enum ScopeArg {
+    /// Reads only the lead body, without subsections.
     Body,
+    /// Reads the lead body together with its subsections.
     #[default]
     Section,
 }
@@ -51,6 +53,7 @@ impl ScopeArg {
 
 // --- read_notes -------------------------------------------------------------
 
+/// Request to read notes.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReadNotesRequest {
@@ -65,9 +68,11 @@ pub struct ReadNotesRequest {
     pub include_frontmatter: bool,
 }
 
+/// Result of a read_notes call.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReadNotesResponse {
+    /// One result per requested path, in request order.
     pub notes: Vec<NoteRead>,
     /// Request indexes dropped to keep the response under the content budget;
     /// read those notes via read_outlines → read_sections instead.
@@ -75,18 +80,23 @@ pub struct ReadNotesResponse {
     pub omitted: Vec<usize>,
 }
 
+/// One note read.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct NoteRead {
+    /// The requested note path.
     pub path: VaultPath,
     /// `true`/`false` when known; omitted when the read failed for a reason
     /// other than absence (e.g. TRAVERSAL), where existence is unknown.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exists: Option<bool>,
+    /// The note body, without the frontmatter block; omitted when not requested or not readable.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// The parsed frontmatter object; omitted when not requested, absent, or invalid.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub frontmatter: Option<Value>,
+    /// Why the note could not be read or its frontmatter parsed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<ApiError>,
 }
@@ -147,16 +157,20 @@ fn read_one_note(
 
 // --- read_outlines ----------------------------------------------------------
 
+/// Request to read heading outlines of notes.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReadOutlinesRequest {
+    /// Notes to outline, each as path segments root to leaf.
     #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
     pub paths: Vec<VaultPath>,
 }
 
+/// Result of a read_outlines call.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReadOutlinesResponse {
+    /// One result per requested path, in request order.
     pub outlines: Vec<NoteOutline>,
     /// Request indexes dropped to keep the response under the content budget
     /// (a pathological note with thousands of headings); narrow the request
@@ -165,9 +179,11 @@ pub struct ReadOutlinesResponse {
     pub omitted: Vec<usize>,
 }
 
+/// The outline of one note.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct NoteOutline {
+    /// The requested note path.
     pub path: VaultPath,
     /// `true`/`false` when known; omitted when the read failed for a reason
     /// other than absence, where existence is unknown.
@@ -179,6 +195,7 @@ pub struct NoteOutline {
     /// read_sections/edit_sections; without one, the address is `[title]`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outline: Option<String>,
+    /// Why the note could not be read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<ApiError>,
 }
@@ -246,28 +263,36 @@ fn read_one_outline(vault: &Vault, path: &VaultPath) -> NoteOutline {
 
 // --- read_sections ----------------------------------------------------------
 
+/// Request to read sections of notes.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReadSectionsRequest {
+    /// The sections to read, each addressed by note path and heading path.
     #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
     pub targets: Vec<SectionTarget>,
 }
 
+/// One section to read, addressed by note path and heading path.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct SectionTarget {
+    /// The note, as path segments root to leaf.
     pub path: VaultPath,
     /// Heading path; empty addresses the root (whole body).
     pub heading_path: Vec<String>,
+    /// Which of several same-named headings to pick when the heading path is ambiguous.
     #[serde(default)]
     pub occurrence: Option<usize>,
+    /// Whether to read the lead body only or the body with its subsections; defaults to section.
     #[serde(default)]
     pub scope: ScopeArg,
 }
 
+/// Result of a read_sections call.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReadSectionsResponse {
+    /// One result per requested target, in request order.
     pub sections: Vec<SectionRead>,
     /// Request indexes dropped to keep the response under the content budget;
     /// re-read those targets with narrower sections.
@@ -275,21 +300,29 @@ pub struct ReadSectionsResponse {
     pub omitted: Vec<usize>,
 }
 
+/// One section read.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct SectionRead {
+    /// The requested note path.
     pub path: VaultPath,
+    /// The requested heading path.
     pub heading_path: Vec<String>,
+    /// The requested occurrence, when one was given.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub occurrence: Option<usize>,
+    /// The scope read, `body` or `section`.
     pub scope: String,
     /// `true`/`false` when known; omitted when the read failed for a reason
     /// other than absence, where existence is unknown.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note_exists: Option<bool>,
+    /// Whether the section was found.
     pub found: bool,
+    /// The section text for the scope; omitted when not found.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// Hash of the section text for the scope, to pass as expected_hash when editing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_hash: Option<String>,
     /// Why the heading path did not resolve (e.g. `AMBIGUOUS` vs `NOT_FOUND`).

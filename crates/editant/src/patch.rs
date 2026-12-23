@@ -15,47 +15,69 @@ use crate::text::normalize_newlines;
 /// A section edit operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operation {
+    /// Replaces the content of the target section, at the edit's scope, with `content`.
     Replace,
+    /// Adds `content` at the end of the target section's content.
     Append,
+    /// Removes the target section's body or the whole section, depending on the edit's scope.
     Delete,
+    /// Inserts `content` as a sibling immediately before the target section.
     InsertBefore,
+    /// Inserts `content` as a sibling immediately after the target section.
     InsertAfter,
+    /// Changes the target heading's text to `new_heading`, keeping its level.
     Rename,
+    /// Moves the target section, with its subsections, to `destination`.
     Move,
 }
 
 /// Where a `move` places its section, relative to an anchor section.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Position {
+    /// Places the moved section immediately before the anchor section.
     Before,
+    /// Places the moved section immediately after the anchor section.
     After,
 }
 
 /// The destination of a `move` operation.
 #[derive(Clone, Debug)]
 pub struct Destination {
+    /// Heading titles addressing the anchor section; empty addresses the note root.
     pub heading_path: Vec<String>,
+    /// 1-based pick among anchors with an identical heading path, when the path is ambiguous.
     pub occurrence: Option<usize>,
+    /// Whether the moved section goes before or after the anchor.
     pub position: Position,
 }
 
 /// One edit in an `edit_sections` batch.
 #[derive(Clone, Debug, Default)]
 pub struct Edit {
+    /// Heading titles addressing the target section; empty addresses the note root.
     pub heading_path: Vec<String>,
+    /// 1-based pick among headings with an identical heading path, when the path is ambiguous.
     pub occurrence: Option<usize>,
+    /// The operation to perform; an edit without one is rejected.
     pub operation: Option<Operation>,
+    /// Whether the edit addresses the section's lead body only or the whole subtree.
     pub scope: Scope,
+    /// The text to write or insert; required by replace, append, insert_before and insert_after.
     pub content: Option<String>,
+    /// The new heading text for a rename; it must be non-empty and contain no line break.
     pub new_heading: Option<String>,
+    /// Where a move places the section; required by move.
     pub destination: Option<Destination>,
+    /// When set, the edit is rejected unless it equals the target section's current content hash.
     pub expected_hash: Option<String>,
 }
 
 /// A per-item batch error, keyed by the edit's index.
 #[derive(Clone, Debug)]
 pub struct BatchError {
+    /// Zero-based index of the offending edit in the batch.
     pub index: usize,
+    /// The reason that edit was rejected.
     pub error: Error,
 }
 

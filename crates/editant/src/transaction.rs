@@ -24,26 +24,57 @@ const TRASH_DIR: &str = ".editant/trash";
 #[derive(Clone, Debug)]
 pub enum Op {
     /// Create or overwrite a note with new content.
-    Write { path: String, content: Vec<u8> },
+    Write {
+        /// Vault-relative path of the note.
+        path: String,
+        /// The bytes to write.
+        content: Vec<u8>,
+    },
     /// Move a note or directory to the trash.
-    Delete { path: String },
+    Delete {
+        /// Vault-relative path of the note or directory.
+        path: String,
+    },
     /// Rename or relocate a note or directory.
-    Move { from: String, to: String },
+    Move {
+        /// Vault-relative source path.
+        from: String,
+        /// Vault-relative destination path.
+        to: String,
+    },
 }
 
 /// The recorded result of an applied [`Op`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpOutcome {
-    Written { path: String },
-    Deleted { path: String, trashed_to: String },
-    Moved { from: String, to: String },
+    /// A note was created or overwritten.
+    Written {
+        /// Vault-relative path written.
+        path: String,
+    },
+    /// A note or directory was moved to the trash.
+    Deleted {
+        /// Vault-relative path deleted.
+        path: String,
+        /// Where the deleted item now sits in the trash.
+        trashed_to: String,
+    },
+    /// A note or directory was renamed or relocated.
+    Moved {
+        /// Vault-relative source path.
+        from: String,
+        /// Vault-relative destination path.
+        to: String,
+    },
 }
 
 /// A committed batch: its id and the per-op outcomes, in op order. The id is
 /// the batch's identity in the event journal (ADR-0017).
 #[derive(Clone, Debug)]
 pub struct CommitReceipt {
+    /// The batch's identity in the event journal.
     pub batch_id: String,
+    /// The outcome of each op, in op order.
     pub outcomes: Vec<OpOutcome>,
 }
 
@@ -65,17 +96,21 @@ enum UndoStep {
 /// A previewed section edit with its token ([`Vault::preview_sections`]).
 #[derive(Clone, Debug)]
 pub struct VaultPreview {
+    /// The note edit's preview.
     pub preview: crate::preview::Preview,
     /// `Some(n)` in an AnalysAnt project (ledger lines the edit adds, approximately; the header counts once);
     /// `None` when the vault keeps no ledger.
     pub appended_ledger_events: Option<usize>,
+    /// Binds the preview to the path, the note and the edits (and the ledger, when one is kept).
     pub token: String,
 }
 
 /// Why [`Vault::preview_sections`] failed.
 #[derive(Clone, Debug)]
 pub enum PreviewFailure {
+    /// One or more section edits were rejected.
     Edits(Vec<crate::patch::BatchError>),
+    /// The preview failed for a reason other than a rejected edit.
     Other(Error),
 }
 

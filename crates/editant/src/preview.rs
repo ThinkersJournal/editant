@@ -103,8 +103,11 @@ pub fn apply(path: &str, source: &str, edits: &[Edit], token: &str) -> Result<St
 /// A note edit and the ledger update it implies, bound to one token.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LedgerPreview {
+    /// The note edit's preview.
     pub preview: Preview,
+    /// The ledger text before the update.
     pub ledger_original: String,
+    /// The ledger text after the update.
     pub ledger_replacement: String,
     /// Binds the path, the note before and after, and the ledger before and after.
     pub token: String,
@@ -113,7 +116,9 @@ pub struct LedgerPreview {
 /// Why a ledger preview failed.
 #[derive(Clone, Debug)]
 pub enum LedgerPreviewError {
+    /// One or more section edits were rejected.
     Edits(Vec<BatchError>),
+    /// The ledger could not be used or updated.
     Ledger(Error),
 }
 

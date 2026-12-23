@@ -31,10 +31,28 @@ const HOOK_TIMEOUT: Duration = Duration::from_secs(30);
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 pub enum EventOp {
-    Create { path: String },
-    Write { path: String },
-    Delete { path: String },
-    Move { path: String, to: String },
+    /// A new file was created.
+    Create {
+        /// Vault-relative path of the created file.
+        path: String,
+    },
+    /// An existing file's contents were replaced.
+    Write {
+        /// Vault-relative path of the written file.
+        path: String,
+    },
+    /// A file was removed.
+    Delete {
+        /// Vault-relative path of the removed file.
+        path: String,
+    },
+    /// A file was renamed or moved.
+    Move {
+        /// Vault-relative path the file moved from.
+        path: String,
+        /// Vault-relative path the file moved to.
+        to: String,
+    },
 }
 
 impl EventOp {

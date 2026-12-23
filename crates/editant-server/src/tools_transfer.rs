@@ -41,6 +41,7 @@ fn grant_tag(code: &str) -> String {
     blake3::hash(code.as_bytes()).to_hex().as_str()[..8].to_string()
 }
 
+/// Arguments for provisioning a transfer-API credential.
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ProvisionTransferRequest {
@@ -57,6 +58,7 @@ pub struct ProvisionTransferRequest {
     pub prefix: Option<VaultPath>,
 }
 
+/// A one-time ticket and the recipe for trading it for a transfer token.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ProvisionTransferResponse {
@@ -68,12 +70,14 @@ pub struct ProvisionTransferResponse {
     /// and is worthless afterwards, so what it leaves in this conversation is
     /// dead text.
     pub code: String,
+    /// Seconds until the ticket expires unredeemed.
     pub code_expires_in_seconds: u64,
     /// The whole grant: a transfer token is not renewable. If a job outlives
     /// it, call this tool again for a fresh ticket.
     pub token_expires_in_seconds: u64,
     /// Where the recipe leaves the collected token.
     pub token_file: String,
+    /// The granted scopes, as names (`notes:read`, `notes:write`, `under:<prefix>`).
     pub scopes: Vec<String>,
     /// Runnable as printed, in a shell that has `curl`.
     pub recipe: Vec<String>,

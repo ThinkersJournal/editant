@@ -38,15 +38,19 @@ fn body_has_frontmatter(content: &str) -> bool {
 
 // --- create_notes -----------------------------------------------------------
 
+/// Request for `create_notes`: the notes to create.
 #[derive(Debug, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct CreateNotesRequest {
+    /// The notes to create, each independent of the others.
     #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
     pub notes: Vec<NoteInput>,
+    /// When true, an existing note at a path is overwritten; when false, it is refused.
     #[serde(default)]
     pub overwrite: bool,
 }
 
+/// One note to create.
 #[derive(Debug, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct NoteInput {
@@ -59,6 +63,7 @@ pub struct NoteInput {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// Frontmatter properties for the new note, as a JSON object; excluded when `base` is given.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub frontmatter: Option<Value>,
@@ -69,9 +74,11 @@ pub struct NoteInput {
     pub base: Option<VaultPath>,
 }
 
+/// Response of `create_notes`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct CreateNotesResponse {
+    /// One result per requested note, in request order.
     pub created: Vec<CreateResult>,
     /// Present while git sync is failing: local commits are not on the remote
     /// (ADR-0019). Inspect and recover via sync_vault.
@@ -79,87 +86,121 @@ pub struct CreateNotesResponse {
     pub sync_warning: Option<String>,
 }
 
+/// Outcome of creating one note.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct CreateResult {
+    /// The path of the note.
     pub path: VaultPath,
+    /// Whether the note was created.
     pub created: bool,
+    /// Why the note was not created; absent on success.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<ApiError>,
 }
 
 // --- append_notes -----------------------------------------------------------
 
+/// Request for `append_notes`: the appends to perform.
 #[derive(Debug, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct AppendNotesRequest {
+    /// The appends to perform, each independent of the others.
     #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
     pub appends: Vec<AppendInput>,
 }
 
+/// One append to a note.
 #[derive(Debug, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct AppendInput {
+    /// The path of the note to append to.
     pub path: VaultPath,
+    /// Raw text added to the end of the note; no separator is inserted.
     pub content: String,
+    /// When true, an absent note is created; when false, an absent note is an error.
     #[serde(default)]
     pub create_if_missing: bool,
 }
 
+/// Response of `append_notes`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct AppendNotesResponse {
+    /// One result per requested append, in request order.
     pub appended: Vec<AppendResult>,
     /// Present while git sync is failing (ADR-0019); see sync_vault.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sync_warning: Option<String>,
 }
 
+/// Outcome of appending to one note.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct AppendResult {
+    /// The path of the note.
     pub path: VaultPath,
+    /// Whether the content was appended.
     pub appended: bool,
+    /// Why the append failed; absent on success.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<ApiError>,
 }
 
 // --- edit_sections ----------------------------------------------------------
 
+/// The operation an `edit_sections` item performs on a section.
 #[derive(Debug, Clone, Copy, Deserialize, JsonSchema, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[schemars(crate = "rmcp::schemars")]
 pub enum OperationArg {
+    /// Replace the targeted span with `content`.
     Replace,
+    /// Append `content` to the end of the targeted span.
     Append,
+    /// Delete the targeted span.
     Delete,
+    /// Insert `content` as a sibling block before the section.
     InsertBefore,
+    /// Insert `content` as a sibling block after the section.
     InsertAfter,
+    /// Rename the section's heading to `new_heading`.
     Rename,
+    /// Move the section to `destination`.
     Move,
 }
 
+/// Request for `edit_sections`: the section edits to apply as one batch.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct EditSectionsRequest {
+    /// The edits to apply; all are applied, or none are.
     #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
     pub edits: Vec<EditItem>,
 }
 
+/// One section edit.
 #[derive(Debug, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct EditItem {
+    /// The path of the note to edit.
     pub path: VaultPath,
+    /// Heading texts from the outermost heading down to the target section.
     pub heading_path: Vec<String>,
+    /// Which of several identically named headings to target, counting from 1.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub occurrence: Option<usize>,
+    /// What to do to the section.
     pub operation: OperationArg,
+    /// Whether the edit covers the section's lead body only (`body`) or the lead body and its subsections (`section`).
     #[serde(default)]
     pub scope: ScopeArg,
+    /// The text used by `replace`, `append`, `insert_before` and `insert_after`.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// The new heading text for `rename`.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub new_heading: Option<String>,
@@ -167,35 +208,47 @@ pub struct EditItem {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub destination: Option<DestinationArg>,
+    /// The content hash of the target as returned by `read_sections`; the edit is rejected if it no longer matches.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected_hash: Option<String>,
 }
 
+/// Where a moved section is placed relative to the destination section.
 #[derive(Debug, Clone, Copy, Deserialize, JsonSchema, Serialize)]
 #[serde(rename_all = "lowercase")]
 #[schemars(crate = "rmcp::schemars")]
 pub enum PositionArg {
+    /// Place the section before the destination section.
     Before,
+    /// Place the section after the destination section.
     After,
 }
 
+/// The section a `move` places the moved section next to.
 #[derive(Debug, Clone, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct DestinationArg {
+    /// Heading texts from the outermost heading down to the destination section.
     pub heading_path: Vec<String>,
+    /// Which of several identically named headings to use, counting from 1.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub occurrence: Option<usize>,
+    /// Whether the moved section goes before or after the destination section.
     pub position: PositionArg,
 }
 
+/// Response of `edit_sections`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct EditSectionsResponse {
+    /// Whether every edit was applied; false means nothing was written.
     pub ok: bool,
+    /// One entry per applied edit.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applied: Vec<AppliedEdit>,
+    /// The errors that rejected the batch.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<ApiError>,
     /// Present while git sync is failing (ADR-0019); see sync_vault.
@@ -205,6 +258,7 @@ pub struct EditSectionsResponse {
 
 // --- preview_sections / apply_sections (ADR-0031) ---------------------------------------------------
 
+/// Request for `preview_sections`: section edits to one note, previewed without writing.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct PreviewSectionsRequest {
@@ -213,9 +267,11 @@ pub struct PreviewSectionsRequest {
     pub edits: Vec<EditItem>,
 }
 
+/// Response of `preview_sections`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct PreviewSectionsResponse {
+    /// Whether the edits can be applied.
     pub ok: bool,
     /// What would change: the removed (`-`) and added (`+`) lines between the unchanged head and tail of the note.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -227,10 +283,12 @@ pub struct PreviewSectionsResponse {
     /// In an AnalysAnt project (a `.analysant/` directory exists): how many ledger lines the edit adds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ledger_lines_added: Option<usize>,
+    /// The errors that prevent the edits from applying.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<ApiError>,
 }
 
+/// Request for `apply_sections`: the previewed edits and their token.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ApplySectionsRequest {
@@ -241,10 +299,13 @@ pub struct ApplySectionsRequest {
     pub token: String,
 }
 
+/// Response of `apply_sections`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ApplySectionsResponse {
+    /// Whether the edits were applied.
     pub ok: bool,
+    /// The errors that prevented the edits from applying.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<ApiError>,
     /// Present while git sync is failing (ADR-0019); see sync_vault.
@@ -288,13 +349,18 @@ fn single_note_edits(edits: &[EditItem]) -> Result<(VaultPath, Vec<editant::Edit
     }
 }
 
+/// One applied section edit.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct AppliedEdit {
+    /// Index of the edit in the request.
     pub index: usize,
+    /// The path of the edited note.
     pub path: VaultPath,
+    /// The section's heading path after the edit; present for `rename` and `move`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub new_heading_path: Option<Vec<String>>,
+    /// The content hash of the edited section after the edit, when it can be resolved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_hash: Option<String>,
 }
@@ -384,9 +450,11 @@ const MAX_HITS: usize = 5;
 /// Byte budget for one reported line, cut on a char boundary and marked.
 const MAX_HIT_BYTES: usize = 160;
 
+/// Request for `replace_text`: the literal substitutions to apply as one batch.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReplaceTextRequest {
+    /// The substitutions to apply; all are applied, or none are.
     #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
     pub replaces: Vec<ReplaceItem>,
     /// Report what would change without writing anything.
@@ -394,9 +462,11 @@ pub struct ReplaceTextRequest {
     pub dry_run: bool,
 }
 
+/// One literal text substitution in one note.
 #[derive(Debug, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReplaceItem {
+    /// The path of the note to change.
     pub path: VaultPath,
     /// The text to find, matched literally (byte-for-byte), never as a pattern.
     pub find: String,
@@ -405,8 +475,10 @@ pub struct ReplaceItem {
     /// Restrict the search to one section; empty searches the whole note body.
     #[serde(default)]
     pub heading_path: Vec<String>,
+    /// Which of several identically named headings to restrict the search to, counting from 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub occurrence: Option<usize>,
+    /// Whether the search covers the section's lead body only (`body`) or the lead body and its subsections (`section`).
     #[serde(default)]
     pub scope: ScopeArg,
     /// Replace every match instead of requiring exactly one.
@@ -415,15 +487,20 @@ pub struct ReplaceItem {
     /// Assert the number of matches; the batch is rejected unless it holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_count: Option<usize>,
+    /// The content hash of the restricted section as returned by `read_sections`; the item is rejected if it no longer matches.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_hash: Option<String>,
 }
 
+/// Response of `replace_text`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReplaceTextResponse {
+    /// Whether every item was applied (or would be, for a dry run).
     pub ok: bool,
+    /// One entry per item that applied.
     pub applied: Vec<AppliedReplace>,
+    /// The errors that rejected the batch.
     pub errors: Vec<ApiError>,
     /// Echoes the request: `true` means nothing was written.
     pub dry_run: bool,
@@ -432,10 +509,13 @@ pub struct ReplaceTextResponse {
     pub sync_warning: Option<String>,
 }
 
+/// One applied substitution.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct AppliedReplace {
+    /// Index of the item in the request.
     pub index: usize,
+    /// The path of the changed note.
     pub path: VaultPath,
     /// How many matches were replaced — may exceed the reported `hits`.
     pub replaced: usize,
@@ -443,6 +523,7 @@ pub struct AppliedReplace {
     pub hits: Vec<ReplaceHit>,
 }
 
+/// One changed line reported for a substitution.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct ReplaceHit {
@@ -479,17 +560,22 @@ fn truncate_hit(line: &str) -> String {
 
 // --- edit_properties --------------------------------------------------------
 
+/// Request for `edit_properties`: the frontmatter changes to apply as one batch.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct EditPropertiesRequest {
+    /// The property changes to apply; all are applied, or none are.
     #[schemars(length(max = 100))] // batch cap — keep in sync with MAX_BATCH
     pub edits: Vec<PropertyEdit>,
 }
 
+/// One frontmatter property change in one note.
 #[derive(Debug, Deserialize, JsonSchema, Serialize)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct PropertyEdit {
+    /// The path of the note to change.
     pub path: VaultPath,
+    /// The top-level frontmatter key to set or remove.
     pub key: String,
     /// Present (even `null`) sets the key; omitted removes it. Serialization
     /// mirrors that (`None` omitted), so a condensed commit-body call reads
@@ -502,12 +588,16 @@ pub struct PropertyEdit {
     pub value: Option<Value>,
 }
 
+/// Response of `edit_properties`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct EditPropertiesResponse {
+    /// Whether every change was applied.
     pub ok: bool,
+    /// One entry per applied change.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applied: Vec<PropertyApplied>,
+    /// The errors that rejected the batch.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<ApiError>,
     /// Present while git sync is failing (ADR-0019); see sync_vault.
@@ -515,11 +605,15 @@ pub struct EditPropertiesResponse {
     pub sync_warning: Option<String>,
 }
 
+/// One applied property change.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct PropertyApplied {
+    /// Index of the change in the request.
     pub index: usize,
+    /// The path of the changed note.
     pub path: VaultPath,
+    /// The key that was set or removed.
     pub key: String,
 }
 
