@@ -64,7 +64,7 @@ returns `{"ok": true, "diff": "-old text\n+new text\n", "token": "pv1-..."}` and
 ```
 
 If the note, the edits or the path changed since the preview, nothing is written and the result is an ordinary tool
-result with `"ok": false` and an error `{"code": "STALE", "message": ...}` (not a protocol error, so check `ok`);
+result with `"ok": false` and `"errors": [{"code": "STALE", "message": ...}]` (not a protocol error, so check `ok`);
 preview again. Both tools take edits for one note per call.
 
 **AnalysAnt ledger.** `preview_sections` / `apply_sections` keep AnalysAnt's claim ledger (`.analysant/ledger.jsonl`) in step with the note, but only in a vault that already has a `.analysant/` directory. Without that directory no ledger is kept, so claim ids are not tracked across edits; an edit never creates `.analysant/`.
