@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.4 - 2026-12-23 (allocated by pm-assist; tests, docs and release prep, not breaking)
 
 - Tests and docs: seven property tests for path handling (`crates/editant/tests/path_properties.rs`); eight new tests for `patch.rs` from a `cargo-mutants` run; `docs/fresh-eyes-trial.md` describes the post-publish README trial. A read-only vault previews but does not apply (`crates/editant/tests/read_only.rs`). The lockfile is refreshed (tokio 1.55.0 and five other packages). `cargo-mutants` runs on seven more core files, with new tests for the survivors (`docs/MUTATION-RECORD.md`).
 
