@@ -479,6 +479,14 @@ mod tests {
     }
 
     #[test]
+    fn the_read_only_flag_needs_a_value() {
+        assert!(Cli::try_parse_from(["editant-server", "--vault", "/v", "--read-only"]).is_err());
+        let cli =
+            Cli::try_parse_from(["editant-server", "--vault", "/v", "--read-only", "1"]).unwrap();
+        assert_eq!(cli.read_only.as_deref(), Some("1"));
+    }
+
+    #[test]
     fn a_read_only_vault_refuses_the_layers_that_commit_or_push() {
         let git = |auto_commit: bool, auto_push: Option<u64>| GitConfig {
             sync: true,
