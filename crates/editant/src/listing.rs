@@ -25,6 +25,7 @@ const MAX_GLOB_BYTES: usize = 1024;
 pub struct Entry {
     /// Vault-relative path; directories end with `/`.
     pub path: String,
+    /// Whether the entry is a directory rather than a note.
     pub is_dir: bool,
     /// File size in bytes; `None` for directories.
     pub size_bytes: Option<u64>,

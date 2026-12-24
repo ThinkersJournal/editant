@@ -86,7 +86,9 @@ impl Code {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{}: {message}", code.as_str())]
 pub struct Error {
+    /// The machine-readable rejection reason.
     pub code: Code,
+    /// The human-readable description of the failure.
     pub message: String,
 }
 

@@ -20,7 +20,9 @@ use crate::text::{line_starts, normalize_newlines};
 pub struct Replacement {
     /// The section to search in; empty addresses the whole note body.
     pub heading_path: Vec<String>,
+    /// 1-based pick among headings with an identical heading path, when the path is ambiguous.
     pub occurrence: Option<usize>,
+    /// Whether the search covers the section's lead body only or the whole subtree.
     pub scope: Scope,
     /// The literal string to find. Must not be empty.
     pub find: String,
@@ -30,6 +32,7 @@ pub struct Replacement {
     pub replace_all: bool,
     /// Assert the match count; all matches are replaced when it holds.
     pub expected_count: Option<usize>,
+    /// When set, the item is rejected unless it equals the searched section's current content hash.
     pub expected_hash: Option<String>,
 }
 
@@ -487,5 +490,17 @@ mod tests {
         assert_eq!(out, "XXXXXX bb\ncc Y\nee\nff\n");
         assert_eq!(hits[1][0].line, 2);
         assert_eq!(hits[1][0].text, "cc Y");
+    }
+
+    #[test]
+    fn a_long_match_replaced_by_a_short_one_shifts_the_next_hit_by_the_difference() {
+        let (out, hits) = replace_text(
+            "zz\naaaaaaaaaa\nx\nyy target\n",
+            &[item("aaaaaaaaaa", "b"), item("target", "T")],
+        )
+        .unwrap();
+        assert_eq!(out, "zz\nb\nx\nyy T\n");
+        assert_eq!(hits[1][0].line, 4);
+        assert_eq!(hits[1][0].text, "yy T");
     }
 }

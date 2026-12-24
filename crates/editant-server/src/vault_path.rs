@@ -42,6 +42,7 @@ impl VaultPath {
         )
     }
 
+    /// Whether this is the vault root (no segments).
     #[must_use]
     pub fn is_root(&self) -> bool {
         self.0.is_empty()

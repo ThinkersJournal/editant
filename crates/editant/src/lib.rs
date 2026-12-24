@@ -6,6 +6,7 @@
 //! multi-file transaction engine. It has **no async or MCP dependencies** so it
 //! can be unit-tested without a runtime; the server crate wires these into MCP
 //! tools.
+#![deny(missing_docs)]
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

@@ -20,7 +20,9 @@ use unicode_normalization::{UnicodeNormalization, is_nfc};
 /// untouched byte.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {
+    /// Byte offset of the first byte in the range.
     pub start: usize,
+    /// Byte offset one past the last byte in the range.
     pub end: usize,
 }
 

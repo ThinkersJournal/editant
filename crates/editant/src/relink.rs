@@ -23,6 +23,7 @@ pub struct MoveMap {
 
 impl MoveMap {
     #[must_use]
+    /// Builds a map from `(from, to)` pairs; trailing `/` is dropped and sources are NFC-normalized.
     pub fn new(moves: &[(String, String)]) -> MoveMap {
         MoveMap {
             pairs: moves

@@ -25,6 +25,7 @@ const NO_UPSTREAM: &str =
     "current branch has no upstream; set one (e.g. git push -u origin <branch>) to sync";
 use crate::vault_path::VaultPath;
 
+/// Result of syncing the vault with its remote.
 #[derive(Debug, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct SyncVaultResponse {

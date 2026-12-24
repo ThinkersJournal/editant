@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5 - 2026-12-24 (allocated by pm-assist; docs and tests, not breaking)
+
+- Documentation: every public item of `editant` and `editant-server` has a doc comment, and both crates deny `missing_docs`; the tool specification and the root README show a `STALE` refusal as `{"ok": false, "errors": [{"code": "STALE", ...}]}`; the `editant` README says that insert content carries its heading, that `write_atomic` creates parent directories, and names `Vault::list_entries`. Tests: five more for `links.rs` and one for `replace.rs`, with the mutation record updated (`docs/MUTATION-RECORD.md`).
+
 ## 0.4.4 - 2026-12-23 (allocated by pm-assist; tests, docs and release prep, not breaking)
 
 - Tests and docs: seven property tests for path handling (`crates/editant/tests/path_properties.rs`); eight new tests for `patch.rs` from a `cargo-mutants` run; `docs/fresh-eyes-trial.md` describes the post-publish README trial. A read-only vault previews but does not apply (`crates/editant/tests/read_only.rs`). The lockfile is refreshed (tokio 1.55.0 and five other packages). `cargo-mutants` runs on seven more core files, with new tests for the survivors (`docs/MUTATION-RECORD.md`).

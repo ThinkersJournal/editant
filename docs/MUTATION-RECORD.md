@@ -191,13 +191,21 @@ Each run started from a detached worktree at a committed SHA with its own target
 
 Baselines (unmutated test run): 5 to 13 s. The three `patch.rs` timeouts (`blank_run_end` line 366, `append_pos` line 430 twice) were rerun at a 900 s limit against a 5 s baseline and still time out: they are hangs, not caught by an assertion. The other timeouts (`relink.rs`, `links.rs`) are `+=` mutants of a loop counter that make the loop stand still or run backwards; they ran at limits of 30 to 120 s against a 6 s baseline and are probable hangs, not confirmed at a longer limit.
 
-New tests after each run are in the matching test module (`patch.rs`, `document.rs`, `replace.rs`, `relink.rs`, `listing.rs`, `links.rs`). The last round of tests (a destination followed by spaces before `)`, a label with an escaped and a bare bracket, an empty label on a later line, escapes in angled and bare destinations, a file against a directory of the same name, years before year one, replacement hits with more lines after them) was added after the reruns above and has not been mutation-tested: `replace.rs` 109, `relink.rs` 103, `listing.rs` 184 (two mutants), `links.rs` 184 (the `&&` one), 218, 224, 270 and 282.
+New tests after each run are in the matching test module (`patch.rs`, `document.rs`, `replace.rs`, `relink.rs`, `listing.rs`, `links.rs`). The last round of tests (a destination followed by spaces before `)`, a label with an escaped and a bare bracket, an empty label on a later line, escapes in angled and bare destinations, a file against a directory of the same name, years before year one, replacement hits with more lines after them) was mutation-tested at 0248c5f, over the functions it touches, one job, limit 120 s:
+
+| File and functions | Mutants | Caught | Unviable | Timeout | Missed |
+|---|---|---|---|---|---|
+| `replace.rs` `replace_text`, `detect_overlaps` | 20 | 17 | 2 | 0 | 1 |
+| `relink.rs` `relative_dest` | 6 | 6 | 0 | 0 | 0 |
+| `listing.rs` `iso8601_utc` and the rest of the file's listed functions | 77 | 77 | 0 | 0 | 0 |
+| `links.rs` `parse_inline_at`, `parse_refdef`, `parse_dest` | 140 | 106 | 22 | 9 | 3 |
+
+The misses are `replace.rs` 109:64 (`-` to `+`, the line-delta sign in `replace_text`), and `links.rs` 184:22 (`>` to `>=`) and 267:23 (`+` to `-` and to `*`). 184:22 is killed by `a_title_needs_whitespace_before_it`, and the `+` to `-` mutant of 267:23 by `a_destination_may_start_on_the_line_after_the_opening_parenthesis`; each test fails with the mutation applied by hand and passes without it (not rerun under `cargo-mutants`). The `+` to `*` mutant of 267:23 starts the scan at the `<` itself, which the scan treats as an ordinary byte: argued equivalent below (reasoned, not proven). The 9 `links.rs` timeouts are loop-counter mutants at a 120 s limit against a 6 s baseline: probable hangs, unconfirmed. `replace.rs` 109:64 was a real survivor; the test `a_long_match_replaced_by_a_short_one_shifts_the_next_hit_by_the_difference` fails with the mutation applied by hand and passes without it (not rerun under `cargo-mutants`).
 
 Survivors argued equivalent (reasoned, not proven):
 
 - `patch.rs` 530:21 and `replace.rs` 174:21 (`i + 1` to `i * 1` in the overlap loop): the pair `j == i` is skipped by the same-edit check that follows.
 - `patch.rs` 375:15 (`pos > start` to `pos >= start` in `blank_run_start`): it only runs when the span holds a non-blank line, so `pos` cannot reach `start`.
 - `document.rs` 394:17 (`trailing > 0` to `>= 0` in `parse_atx`): with no trailing `#` the branch returns the already-trimmed text unchanged.
-- `links.rs` 184:22 (`after > k` to `>=`): with no space after the destination the next byte is `)` or a control character, and a control character fails the same way in `parse_title` and in the check that follows.
-- `links.rs` 267:23 (`k + 1` in the angled branch of `parse_dest`): it only changes where the scan for `>` starts, over a byte already known to be `<`.
 - `links.rs` 96:21 and 96:70 (guard in `scan_inline`): a `!` followed by an unmasked `[` that is itself masked cannot occur, because masks start at a backtick or at the label's own `[`.
+- `links.rs` 267:23 `+` to `*` (`j = k * 1` in the angled branch of `parse_dest`): the scan then begins at the `<`, which falls in the default arm and advances one byte, so the result is the same.
