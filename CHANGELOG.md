@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.5 - 2026-12-24 (allocated by pm-assist; docs and tests, not breaking)
 
 - Documentation: every public item of `editant` and `editant-server` has a doc comment, and both crates deny `missing_docs`; the tool specification and the root README show a `STALE` refusal as `{"ok": false, "errors": [{"code": "STALE", ...}]}`; the `editant` README says that insert content carries its heading, that `write_atomic` creates parent directories, and names `Vault::list_entries`. Tests: five more for `links.rs` and one for `replace.rs`, with the mutation record updated (`docs/MUTATION-RECORD.md`).
 
