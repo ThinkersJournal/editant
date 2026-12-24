@@ -188,3 +188,63 @@ pub fn apply_with_ledger(
         Err(stale())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_ledger_token_has_its_own_prefix_and_depends_on_every_part() {
+        let t = ledger_token("n.md", "a", "b", "c", "d");
+        assert!(t.starts_with("pv1l-"));
+        assert_eq!(t, ledger_token("n.md", "a", "b", "c", "d"));
+        for other in [
+            ledger_token("m.md", "a", "b", "c", "d"),
+            ledger_token("n.md", "x", "b", "c", "d"),
+            ledger_token("n.md", "a", "x", "c", "d"),
+            ledger_token("n.md", "a", "b", "x", "d"),
+            ledger_token("n.md", "a", "b", "c", "x"),
+        ] {
+            assert_ne!(t, other);
+        }
+    }
+
+    #[test]
+    fn the_ledger_token_cannot_confuse_where_one_part_ends_and_the_next_begins() {
+        assert_ne!(
+            ledger_token("n.md", "ab", "c", "", ""),
+            ledger_token("n.md", "a", "bc", "", "")
+        );
+        assert_ne!(
+            ledger_token("n", ".mdx", "", "", ""),
+            ledger_token("n.md", "x", "", "", "")
+        );
+    }
+
+    #[test]
+    fn a_ledger_preview_with_a_bad_heading_reports_the_edit_error_not_a_ledger_error() {
+        let edit = Edit {
+            heading_path: vec!["Missing".to_string()],
+            operation: Some(crate::patch::Operation::Delete),
+            ..Edit::default()
+        };
+        match preview_with_ledger("n.md", "## Plan\n\nold\n", &[edit], "") {
+            Err(LedgerPreviewError::Edits(errs)) => assert_eq!(errs.len(), 1),
+            other => panic!("expected an edit error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_ledger_preview_with_an_unusable_ledger_reports_a_ledger_error() {
+        let edit = Edit {
+            heading_path: vec!["Plan".to_string()],
+            operation: Some(crate::patch::Operation::Replace),
+            content: Some("new claim here\n".to_string()),
+            ..Edit::default()
+        };
+        match preview_with_ledger("n.md", "## Plan\n\nold\n", &[edit], "not a ledger\n") {
+            Err(LedgerPreviewError::Ledger(e)) => assert_eq!(e.code, Code::Conflict),
+            other => panic!("expected a ledger error, got {other:?}"),
+        }
+    }
+}

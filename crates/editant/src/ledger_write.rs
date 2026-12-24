@@ -94,3 +94,47 @@ pub fn propose(document: &str, note_after: &str, ledger_text: &str) -> Result<Le
     };
     Ok(LedgerUpdate { ledger, appended })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_ledger_paths_sit_under_the_project_directory() {
+        assert_eq!(LEDGER_DIR, ".analysant");
+        assert_eq!(LEDGER_PATH, ".analysant/ledger.jsonl");
+        assert_eq!(LEDGER_LOCK_PATH, ".analysant/ledger.lock");
+        assert!(LEDGER_PATH.starts_with(LEDGER_DIR));
+        assert!(LEDGER_LOCK_PATH.starts_with(LEDGER_DIR));
+    }
+
+    #[test]
+    fn the_similarity_default_is_four_hundred_permille() {
+        assert_eq!(EDIT_SIMILARITY_PERMILLE, 400);
+    }
+
+    #[test]
+    fn a_ledger_that_does_not_parse_is_a_conflict_that_names_the_ledger() {
+        let e = propose("n.md", "A claim is here.\n", "this is not a ledger\n").unwrap_err();
+        assert_eq!(e.code, Code::Conflict);
+        assert!(e.message.contains("AnalysAnt ledger"), "{}", e.message);
+    }
+
+    #[test]
+    fn an_empty_note_and_an_empty_ledger_stay_empty() {
+        let u = propose("n.md", "", "").unwrap();
+        assert_eq!(u.appended, 0);
+        assert_eq!(u.ledger, "");
+    }
+
+    #[test]
+    fn a_first_claim_is_one_event_and_a_second_proposal_with_the_same_text_adds_none() {
+        let note = "# Notes\n\n## Run\n\n- The service reads every note from the vault directory before it starts answering any request.\n";
+        let first = propose("n.md", note, "").unwrap();
+        assert!(first.appended == 1);
+        assert!(first.ledger.ends_with('\n'));
+        let again = propose("n.md", note, &first.ledger).unwrap();
+        assert_eq!(again.appended, 0);
+        assert_eq!(again.ledger, first.ledger);
+    }
+}
