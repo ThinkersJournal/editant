@@ -229,7 +229,7 @@ fn recipe(base: &str, redeem: &str, code: &str, write: bool, note: Option<&str>)
 
 #[cfg(test)]
 mod tests {
-    use super::{ProvisionTransferRequest, recipe, token_file};
+    use super::{ProvisionTransferRequest, confined_note, recipe, token_file};
     use crate::EditantServer;
     use rmcp::handler::server::tool::Extension;
     use rmcp::handler::server::wrapper::Parameters;
@@ -521,5 +521,12 @@ mod tests {
             "advice to recompute a hash without naming what computes it \
              strands a bare container: {joined}"
         );
+    }
+    #[test]
+    fn only_a_prefix_ending_in_md_names_a_note() {
+        assert_eq!(confined_note(Some("notes/a.md")), Some("notes/a.md"));
+        assert_eq!(confined_note(Some("notes")), None);
+        assert_eq!(confined_note(Some("notes/")), None);
+        assert_eq!(confined_note(None), None);
     }
 }
