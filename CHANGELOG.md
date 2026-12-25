@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Tests: the ledger writer and the preview token have inline tests (the ledger paths, the 400 permille default, an unparsable ledger is a `CONFLICT` naming the ledger, the first claim is one event and a repeat adds none, the token depends on every part and cannot confuse where one part ends); `VaultPath::is_root` has a test.
+- Tests: the ledger writer and the preview token have inline tests (the ledger paths, the 400 permille default, an unparsable ledger is a `CONFLICT` naming the ledger, the first claim is one event and a repeat adds none, the token depends on every part and cannot confuse where one part ends); `VaultPath::is_root` has a test; `--read-only` without a value is refused; `edit_sections` refuses a wrong `expected_hash` with `HASH_MISMATCH` and takes the hash read from the section.
 
 ## 0.4.5 - 2026-12-24 (allocated by pm-assist; docs and tests, not breaking)
 
