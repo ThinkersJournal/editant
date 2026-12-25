@@ -135,3 +135,52 @@ impl ApiError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_batch_of_exactly_the_limit_is_accepted_and_one_more_is_not() {
+        assert!(batch_limit(MAX_BATCH).is_ok());
+        assert!(batch_limit(MAX_BATCH + 1).is_err());
+    }
+
+    #[test]
+    fn a_limit_between_one_and_the_maximum_is_accepted_at_both_ends() {
+        assert!(limit_bounds(0, 5).is_err());
+        assert!(limit_bounds(1, 5).is_ok());
+        assert!(limit_bounds(5, 5).is_ok());
+        assert!(limit_bounds(6, 5).is_err());
+    }
+
+    #[test]
+    fn the_content_budget_is_256_kib() {
+        assert_eq!(MAX_CONTENT_BYTES, 262_144);
+    }
+
+    #[test]
+    fn an_item_that_exactly_fills_the_budget_is_kept_and_one_byte_more_is_dropped() {
+        let mut fits = vec![MAX_CONTENT_BYTES];
+        assert!(enforce_content_budget(&mut fits, |n| *n).is_empty());
+        assert_eq!(fits.len(), 1);
+        let mut over = vec![MAX_CONTENT_BYTES + 1];
+        assert_eq!(enforce_content_budget(&mut over, |n| *n), vec![0]);
+        assert!(over.is_empty());
+    }
+
+    #[test]
+    fn the_running_total_counts_every_kept_item_and_a_later_small_item_still_fits() {
+        let mut items = vec![200_000, 100_000, 10];
+        let omitted = enforce_content_budget(&mut items, |n| *n);
+        assert_eq!(omitted, vec![1]);
+        assert_eq!(items, vec![200_000, 10]);
+    }
+
+    #[test]
+    fn items_without_content_are_always_kept() {
+        let mut items = vec![MAX_CONTENT_BYTES, 0, 0];
+        assert!(enforce_content_budget(&mut items, |n| *n).is_empty());
+        assert_eq!(items.len(), 3);
+    }
+}
