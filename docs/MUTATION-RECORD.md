@@ -231,7 +231,9 @@ Each file was run from a detached worktree at 89b1121 with its own target direct
 | `tools_organize.rs` | 93 | 77 | 2 | 14 | 0 |
 | `tools_search.rs` | 95 | 67 | 15 | 13 | 0 |
 | `oauth.rs` | 146 | 86 | 41 | 19 | 0 |
-| `tools_write.rs` | 103 | 37 so far | 10 so far | 29 so far | 0 so far |
+| `tools_write.rs` | 103 | 54 | 17 | 32 | 0 |
+
+`tools_write.rs` final: 54 + 17 + 32 + 0 = 103. The 17 survivors are the `edit_outcome` Rename and Replace/Append/Delete arms (403, 425), `truncate_hit` `-=` (556, two), and the `MAX_WRITE_BYTES` size checks (661, 687, 805, 960, 1030, 1130, 1274: guard to `false`, `>` to `==` or `>=`). None is argued equivalent; they are open, and their tests are not written yet.
 
 The 5 timeouts (`stdio.rs` 3, `cjk_fold.rs` 1, `http.rs` 1) are probable hangs, unconfirmed until a rerun at a longer limit.
 
