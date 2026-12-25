@@ -1267,4 +1267,100 @@ mod tests {
             "`?` and `#` would cut the path short"
         );
     }
+
+    #[test]
+    fn the_token_lifetimes_are_the_documented_ones() {
+        assert_eq!(ACCESS_TTL_SECS, 3_600, "an access token lasts one hour");
+        assert_eq!(
+            REFRESH_TTL_SECS, 7_776_000,
+            "a refresh token lasts ninety days"
+        );
+        assert_eq!(
+            CODE_TTL_SECS, 300,
+            "an authorization code lasts five minutes"
+        );
+        assert_eq!(
+            TRANSFER_CODE_TTL_SECS, 300,
+            "a transfer ticket lasts five minutes"
+        );
+        assert_eq!(
+            TRANSFER_TOKEN_TTL_SECS, 1_800,
+            "a transfer token lasts thirty minutes"
+        );
+    }
+
+    #[test]
+    fn the_base_url_is_https_on_the_host_header_and_falls_back_to_localhost() {
+        let mut headers = HeaderMap::new();
+        assert_eq!(base_url(&headers), "https://localhost");
+        headers.insert(header::HOST, "notes.example.org".parse().unwrap());
+        assert_eq!(base_url(&headers), "https://notes.example.org");
+    }
+
+    #[test]
+    fn the_clock_reads_the_current_unix_time() {
+        let reference = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let read = now_secs();
+        assert!(
+            read >= reference && read - reference <= 5,
+            "now_secs() = {read}, the system clock = {reference}"
+        );
+    }
+
+    #[test]
+    fn only_an_absolute_http_or_https_url_is_a_redirect() {
+        assert!(is_absolute_http("https://example.org/cb"));
+        assert!(is_absolute_http("http://localhost:8080/cb"));
+        assert!(!is_absolute_http("ftp://example.org/cb"));
+        assert!(!is_absolute_http("/relative/cb"));
+        assert!(!is_absolute_http("not a url"));
+        assert!(!is_absolute_http(""));
+    }
+
+    #[test]
+    fn html_escape_covers_the_four_characters_that_can_leave_an_attribute() {
+        assert_eq!(html_escape("plain"), "plain");
+        assert_eq!(
+            html_escape(r#"a&b"c<d>e"#),
+            "a&amp;b&quot;c&lt;d&gt;e",
+            "the ampersand is escaped first, so no entity is escaped twice"
+        );
+    }
+
+    #[test]
+    fn the_authorize_form_carries_every_parameter_forward_escaped() {
+        let q = AuthorizeQuery {
+            client_id: "client-1".into(),
+            redirect_uri: "https://example.org/cb?x=1&y=2".into(),
+            code_challenge: "chal".into(),
+            code_challenge_method: None,
+            response_type: None,
+            state: Some("s\"t".into()),
+        };
+        let page = authorize_form(&q, None);
+        assert!(
+            page.contains("name=\"token\""),
+            "the form asks for the token"
+        );
+        assert!(page.contains("name=\"client_id\" value=\"client-1\""));
+        assert!(
+            page.contains("name=\"redirect_uri\" value=\"https://example.org/cb?x=1&amp;y=2\"")
+        );
+        assert!(page.contains("name=\"code_challenge\" value=\"chal\""));
+        assert!(
+            page.contains("name=\"code_challenge_method\" value=\"S256\""),
+            "the method defaults to S256"
+        );
+        assert!(page.contains("name=\"state\" value=\"s&quot;t\""));
+        assert!(
+            !page.contains("class=\"err\">"),
+            "no error paragraph without an error"
+        );
+
+        let with_error = authorize_form(&q, Some("bad <token>"));
+        assert!(with_error.contains("<p class=\"err\">bad &lt;token&gt;</p>"));
+    }
 }
