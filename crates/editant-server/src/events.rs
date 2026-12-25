@@ -266,6 +266,39 @@ mod tests {
     }
 
     #[test]
+    fn a_record_carries_the_time_it_was_written_in_milliseconds() {
+        let now = || {
+            u64::try_from(
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_millis(),
+            )
+            .unwrap()
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let sink = EventSink::open(dir.path(), None).unwrap();
+        let before = now();
+        sink.emit(
+            "create_notes",
+            None,
+            &[EventOp::Create {
+                path: "a.md".into(),
+            }],
+        )
+        .unwrap();
+        let after = now();
+        let lines = read_lines(&dir.path().join(EVENTS_FILE));
+        let ts = lines[0]["ts"].as_u64().unwrap();
+        assert!(before <= ts && ts <= after, "{before} <= {ts} <= {after}");
+    }
+
+    #[test]
+    fn the_journal_rotates_at_ten_mebibytes() {
+        assert_eq!(ROTATE_BYTES, 10_485_760);
+    }
+
+    #[test]
     fn emits_records_with_increasing_seq_and_recovers_after_reopen() {
         let dir = tempfile::tempdir().unwrap();
         let sink = EventSink::open(dir.path(), None).unwrap();
