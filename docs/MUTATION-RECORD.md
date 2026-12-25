@@ -209,3 +209,31 @@ Survivors argued equivalent (reasoned, not proven):
 - `document.rs` 394:17 (`trailing > 0` to `>= 0` in `parse_atx`): with no trailing `#` the branch returns the already-trimmed text unchanged.
 - `links.rs` 96:21 and 96:70 (guard in `scan_inline`): a `!` followed by an unmasked `[` that is itself masked cannot occur, because masks start at a backtick or at the label's own `[`.
 - `links.rs` 267:23 `+` to `*` (`j = k * 1` in the angled branch of `parse_dest`): the scan then begins at the `<`, which falls in the default arm and advances one byte, so the result is the same.
+
+## cargo-mutants on the server crate (2026-12-24 to 2026-12-25, Windows, main 89b1121, one job, limit 180 s)
+
+Each file was run from a detached worktree at 89b1121 with its own target directory (`cargo mutants -p editant-server --file ...`, `--jobs 1 --timeout 180`). Baseline: 113 s build plus 68 s test for the batch of 14 files; 194 s build plus 106 s test for `vault_path.rs`. 870 mutants were listed over 16 files; `tools_write.rs` (103 listed) was still running when this table was written, with 76 counted (37 caught, 10 missed, 29 unviable, 0 timeouts), so its row is not final.
+
+| File | Listed | Caught | Missed | Unviable | Timeout |
+|---|---|---|---|---|---|
+| `vault_path.rs` | 7 | 6 | 1 | 0 | 0 |
+| `tools_transfer.rs` | 19 | 14 | 1 | 4 | 0 |
+| `stdio.rs` | 19 | 9 | 3 | 4 | 3 |
+| `tools_sync.rs` | 25 | 8 | 10 | 7 | 0 |
+| `events.rs` | 31 | 14 | 7 | 10 | 0 |
+| `envelope.rs` | 33 | 24 | 6 | 3 | 0 |
+| `config.rs` | 38 | 17 | 16 | 5 | 0 |
+| `cjk_fold.rs` | 44 | 40 | 2 | 1 | 1 |
+| `tools_read.rs` | 45 | 26 | 4 | 15 | 0 |
+| `api.rs` | 52 | 44 | 4 | 4 | 0 |
+| `sync.rs` | 54 | 36 | 8 | 10 | 0 |
+| `http.rs` | 66 | 30 | 18 | 17 | 1 |
+| `tools_organize.rs` | 93 | 77 | 2 | 14 | 0 |
+| `tools_search.rs` | 95 | 67 | 15 | 13 | 0 |
+| `oauth.rs` | 146 | 86 | 41 | 19 | 0 |
+| `tools_write.rs` | 103 | 37 so far | 10 so far | 29 so far | 0 so far |
+
+The 5 timeouts (`stdio.rs` 3, `cjk_fold.rs` 1, `http.rs` 1) are probable hangs, unconfirmed until a rerun at a longer limit.
+
+Tests written for the survivors, committed after the run (the later commits: tests above; not rerun under `cargo-mutants`): `VaultPath::is_root` (`only_the_empty_path_is_the_vault_root`, shown failing with the body replaced by `false` and passing without it); `confined_note` in `tools_transfer.rs` (`only_a_prefix_ending_in_md_names_a_note`, committed, not yet built); `envelope.rs` boundary tests and `events.rs` tests for the record time and the rotation size (committed, not yet built). `envelope.rs` 59:16 (`len > 0` to `len >= 0`) is argued equivalent (reasoned, not proven): a zero-length item never pushes the running total past the budget.
+
