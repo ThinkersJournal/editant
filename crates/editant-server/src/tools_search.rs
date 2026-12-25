@@ -917,4 +917,18 @@ mod tests {
             "a separator in a segment is a schema-level rejection"
         );
     }
+
+    #[test]
+    fn an_empty_list_request_asks_for_the_documented_defaults() {
+        let req: ListNotesRequest = serde_json::from_value(json!({})).unwrap();
+        assert!(req.recursive, "nested directories are included by default");
+        assert_eq!(req.limit, 200);
+    }
+
+    #[test]
+    fn a_search_request_asks_for_the_documented_defaults() {
+        let req: SearchNotesRequest = serde_json::from_value(json!({"query": "x"})).unwrap();
+        assert_eq!(req.limit, 20);
+        assert_eq!(req.context_lines, 2);
+    }
 }
