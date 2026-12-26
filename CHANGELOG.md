@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tests: the environment flags, seconds values, journal and hook, git layers and introduction note of the server configuration; the log format and transport variables read from the environment (checked on a child process); redeeming an authorization code, the code, ticket and token lifetimes, the client table and the authorize check of the OAuth module; list and search paging at the exact page size, the query cap and `frontmatter_exists`.
+
 ## 0.4.6 - 2026-12-26 (allocated by pm-assist; tests and dependency updates, not breaking)
 
 - Tests: the ledger writer and the preview token have inline tests (the ledger paths, the 400 permille default, an unparsable ledger is a `CONFLICT` naming the ledger, the first claim is one event and a repeat adds none, the token depends on every part and cannot confuse where one part ends); `VaultPath::is_root` has a test; `--read-only` without a value is refused; `edit_sections` refuses a wrong `expected_hash` with `HASH_MISMATCH` and takes the hash read from the section.
