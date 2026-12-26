@@ -683,4 +683,95 @@ mod tests {
     fn http_config_rejects_bad_addr() {
         assert!(HttpConfig::resolve(Some("not-an-addr".into()), None, None, None, sd()).is_err());
     }
+
+    fn some(s: &str) -> Option<String> {
+        Some(s.to_string())
+    }
+
+    #[test]
+    fn a_flag_is_off_when_unset_or_blank_on_for_one_or_true_and_an_error_otherwise() {
+        assert!(!parse_flag(None, "V").unwrap());
+        assert!(!parse_flag(some("  "), "V").unwrap());
+        assert!(parse_flag(some("1"), "V").unwrap());
+        assert!(parse_flag(some(" true "), "V").unwrap());
+        let err = parse_flag(some("yes"), "MD_EVENTS")
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("MD_EVENTS") && err.contains("yes"), "{err}");
+    }
+
+    #[test]
+    fn a_seconds_value_is_a_positive_integer_or_absent() {
+        assert_eq!(parse_secs(None, "V").unwrap(), None);
+        assert_eq!(parse_secs(some(" "), "V").unwrap(), None);
+        assert_eq!(parse_secs(some("45"), "V").unwrap(), Some(45));
+        assert_eq!(parse_secs(some(" 7 "), "V").unwrap(), Some(7));
+        assert_eq!(parse_secs(some("1"), "V").unwrap(), Some(1));
+        let zero = parse_secs(some("0"), "MD_X").unwrap_err().to_string();
+        assert!(zero.contains("MD_X") && zero.contains("got 0"), "{zero}");
+        assert!(parse_secs(some("soon"), "V").is_err());
+        assert!(parse_secs(some("-3"), "V").is_err());
+    }
+
+    #[test]
+    fn a_hook_turns_the_journal_on_and_a_blank_hook_is_no_hook() {
+        let off = EventsConfig::resolve(None, None).unwrap();
+        assert!(!off.enabled && off.hook.is_none());
+        let on = EventsConfig::resolve(some("1"), None).unwrap();
+        assert!(on.enabled && on.hook.is_none());
+        let hooked = EventsConfig::resolve(None, some("  run-me  ")).unwrap();
+        assert!(hooked.enabled, "a hook implies the journal");
+        assert_eq!(
+            hooked.hook.as_deref(),
+            Some("run-me"),
+            "the hook is trimmed"
+        );
+        let blank = EventsConfig::resolve(None, some("   ")).unwrap();
+        assert!(
+            !blank.enabled && blank.hook.is_none(),
+            "a blank hook is none"
+        );
+        assert!(EventsConfig::resolve(some("maybe"), None).is_err());
+    }
+
+    #[test]
+    fn git_settings_resolve_and_a_layer_without_the_base_is_refused() {
+        let all = GitConfig::resolve(some("1"), some("true"), some("30"), some("600")).unwrap();
+        assert!(all.sync && all.auto_commit);
+        assert_eq!(all.auto_push_secs, Some(30));
+        assert_eq!(all.sync_interval_secs, Some(600));
+        let none = GitConfig::resolve(None, None, None, None).unwrap();
+        assert!(!none.sync && !none.auto_commit);
+        assert_eq!(none.auto_push_secs, None);
+        assert_eq!(none.sync_interval_secs, None);
+        for (c, p, i, name) in [
+            (some("1"), None, None, "MD_GIT_AUTO_COMMIT"),
+            (None, some("30"), None, "MD_GIT_AUTO_PUSH_SECS"),
+            (None, None, some("60"), "MD_GIT_SYNC_INTERVAL_SECS"),
+        ] {
+            let err = GitConfig::resolve(None, c, p, i).unwrap_err().to_string();
+            assert!(err.contains(name) && err.contains("MD_GIT_SYNC=1"), "{err}");
+        }
+    }
+
+    #[test]
+    fn a_blank_intro_note_is_no_note_and_a_given_one_is_trimmed() {
+        let config = |note: &str| {
+            let cli = Cli::try_parse_from([
+                "editant-server",
+                "--stdio",
+                "--vault",
+                "/v",
+                "--intro-note",
+                note,
+            ])
+            .unwrap();
+            Config::from_cli(cli).unwrap()
+        };
+        assert_eq!(config("  ").intro_note, None);
+        assert_eq!(
+            config(" 00-inbox/intro.md ").intro_note.as_deref(),
+            Some("00-inbox/intro.md")
+        );
+    }
 }
