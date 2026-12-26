@@ -58,3 +58,53 @@ fn an_unknown_transport_in_the_environment_is_refused_and_a_blank_one_is_ignored
     let blank = stderr_of(&run("  "));
     assert!(!blank.contains("MD_TRANSPORT must be"), "{blank}");
 }
+
+/// Run `editant-server --stdio` with no `--vault`, and the named variables set.
+fn run_without_vault_flag(vars: &[(&str, &std::path::Path)], flags: &[(&str, &str)]) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_editant-server"));
+    cmd.arg("--stdio")
+        .env_remove("MD_VAULT")
+        .env_remove("MD_READ_ONLY");
+    for (var, value) in vars {
+        cmd.env(var, value);
+    }
+    for (var, value) in flags {
+        cmd.env(var, value);
+    }
+    cmd.stdin(Stdio::null())
+        .output()
+        .expect("the program starts")
+}
+
+#[test]
+fn the_vault_comes_from_md_vault_when_there_is_no_flag_and_is_required_otherwise() {
+    let dir = tempfile::tempdir().unwrap();
+    let none = run_without_vault_flag(&[], &[]);
+    let err = stderr_of(&none);
+    assert!(!none.status.success(), "{err}");
+    assert!(
+        err.contains("--vault"),
+        "the usage error names the flag: {err}"
+    );
+
+    let set = run_without_vault_flag(&[("MD_VAULT", dir.path())], &[]);
+    let err = stderr_of(&set);
+    assert!(
+        err.contains("connection closed"),
+        "with MD_VAULT the program got as far as waiting for a client: {err}"
+    );
+}
+
+#[test]
+fn md_read_only_in_the_environment_is_read_and_refused_when_unknown() {
+    let dir = tempfile::tempdir().unwrap();
+    let on = stderr_of(&run_without_vault_flag(
+        &[("MD_VAULT", dir.path())],
+        &[("MD_READ_ONLY", "1")],
+    ));
+    assert!(on.contains("connection closed"), "{on}");
+    let bad = run_without_vault_flag(&[("MD_VAULT", dir.path())], &[("MD_READ_ONLY", "perhaps")]);
+    let err = stderr_of(&bad);
+    assert!(!bad.status.success(), "{err}");
+    assert!(err.contains("MD_READ_ONLY must be"), "{err}");
+}
