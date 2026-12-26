@@ -1363,4 +1363,206 @@ mod tests {
         let with_error = authorize_form(&q, Some("bad <token>"));
         assert!(with_error.contains("<p class=\"err\">bad &lt;token&gt;</p>"));
     }
+
+    fn fresh_state() -> (tempfile::TempDir, Arc<OAuthState>) {
+        let dir = tempfile::tempdir().unwrap();
+        let oauth = OAuthState::load("static-token".to_string(), dir.path().join("s.json"));
+        (dir, oauth)
+    }
+
+    /// `base64url(sha256(verifier))`, the S256 challenge for a verifier.
+    fn challenge_for(verifier: &str) -> String {
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
+    }
+
+    /// Assert that `expires_at` is `ttl` seconds after a clock read taken just before.
+    fn assert_lapses_in(expires_at: u64, before: u64, ttl: u64, what: &str) {
+        assert!(
+            expires_at >= before + ttl && expires_at <= before + ttl + 5,
+            "{what}: expires_at {expires_at} is not {ttl} s after {before}"
+        );
+    }
+
+    #[test]
+    fn a_code_is_redeemed_only_with_the_same_client_redirect_and_verifier() {
+        let (_d, oauth) = fresh_state();
+        let issue = || {
+            oauth.issue_code(
+                "client-1".into(),
+                "https://example.org/cb".into(),
+                challenge_for("the-verifier"),
+            )
+        };
+
+        let code = issue();
+        assert!(
+            oauth
+                .redeem_code(&code, "the-verifier", "client-1", "https://example.org/cb")
+                .is_some(),
+            "the matching request is accepted"
+        );
+        assert!(
+            oauth
+                .redeem_code(&code, "the-verifier", "client-1", "https://example.org/cb")
+                .is_none(),
+            "a code is single-use"
+        );
+        let code = issue();
+        assert!(
+            oauth
+                .redeem_code(&code, "the-verifier", "client-2", "https://example.org/cb")
+                .is_none(),
+            "another client"
+        );
+        let code = issue();
+        assert!(
+            oauth
+                .redeem_code(
+                    &code,
+                    "the-verifier",
+                    "client-1",
+                    "https://example.org/other"
+                )
+                .is_none(),
+            "another redirect"
+        );
+        let code = issue();
+        assert!(
+            oauth
+                .redeem_code(
+                    &code,
+                    "a-different-verifier",
+                    "client-1",
+                    "https://example.org/cb"
+                )
+                .is_none(),
+            "another verifier"
+        );
+    }
+
+    #[test]
+    fn an_authorization_code_lapses_five_minutes_after_it_is_issued() {
+        let (_d, oauth) = fresh_state();
+        let before = now_secs();
+        let code = oauth.issue_code("c".into(), "https://example.org/cb".into(), "x".into());
+        let expires_at = oauth.codes.lock().unwrap()[&code].expires_at;
+        assert_lapses_in(expires_at, before, 300, "an authorization code");
+    }
+
+    #[test]
+    fn a_transfer_ticket_lapses_five_minutes_after_it_is_issued_and_issuing_clears_lapsed_ones() {
+        let (_d, oauth) = fresh_state();
+        let before = now_secs();
+        let first = oauth.issue_transfer_code(Scopes::full());
+        let expires_at = oauth.transfer_codes.lock().unwrap()[&first].expires_at;
+        assert_lapses_in(
+            expires_at,
+            before,
+            TRANSFER_CODE_TTL_SECS,
+            "a transfer ticket",
+        );
+
+        let lapsed = oauth.issue_transfer_code(Scopes::full());
+        oauth
+            .transfer_codes
+            .lock()
+            .unwrap()
+            .get_mut(&lapsed)
+            .unwrap()
+            .expires_at = now_secs() - 1;
+        let second = oauth.issue_transfer_code(Scopes::full());
+        let codes = oauth.transfer_codes.lock().unwrap();
+        assert!(!codes.contains_key(&lapsed), "a lapsed ticket is dropped");
+        assert!(codes.contains_key(&first), "a live ticket is kept");
+        assert!(codes.contains_key(&second), "the new ticket is kept");
+    }
+
+    #[test]
+    fn a_minted_token_lapses_after_exactly_the_time_it_was_given() {
+        let (_d, oauth) = fresh_state();
+        let before = now_secs();
+        let token = oauth.mint(Scopes::full(), 100);
+        let expires_at = oauth.store.lock().unwrap().access[&token].expires_at;
+        assert_lapses_in(expires_at, before, 100, "a minted token");
+    }
+
+    #[test]
+    fn issued_tokens_lapse_after_one_hour_and_ninety_days() {
+        let (_d, oauth) = fresh_state();
+        let before = now_secs();
+        let tokens = oauth.issue_tokens(Some("client-1".into()));
+        assert_eq!(tokens.expires_in, 3_600);
+        let store = oauth.store.lock().unwrap();
+        assert_lapses_in(
+            store.access[&tokens.access_token].expires_at,
+            before,
+            3_600,
+            "the access token",
+        );
+        assert_lapses_in(
+            store.refresh[&tokens.refresh_token].expires_at,
+            before,
+            7_776_000,
+            "the refresh token",
+        );
+    }
+
+    #[test]
+    fn the_client_table_keeps_everyone_until_it_is_full_and_then_drops_the_oldest() {
+        let (_d, oauth) = fresh_state();
+        let uri = || vec!["https://example.org/cb".to_string()];
+        for _ in 0..3 {
+            oauth.register_client(uri());
+        }
+        assert_eq!(
+            oauth.store.lock().unwrap().clients.len(),
+            3,
+            "nobody is dropped early"
+        );
+        for _ in 0..MAX_CLIENTS + 5 {
+            oauth.register_client(uri());
+        }
+        assert_eq!(oauth.store.lock().unwrap().clients.len(), MAX_CLIENTS);
+    }
+
+    #[test]
+    fn a_redirect_is_allowed_only_for_the_client_that_registered_it() {
+        let (_d, oauth) = fresh_state();
+        let id = oauth.register_client(vec!["https://example.org/cb".to_string()]);
+        assert!(oauth.client_allows_redirect(&id, "https://example.org/cb"));
+        assert!(!oauth.client_allows_redirect(&id, "https://example.org/other"));
+        assert!(!oauth.client_allows_redirect("unknown", "https://example.org/cb"));
+    }
+
+    #[test]
+    fn an_authorize_request_is_checked_before_the_form_is_shown() {
+        let (_d, oauth) = fresh_state();
+        let id = oauth.register_client(vec!["https://example.org/cb".to_string()]);
+        let query = |client: &str, challenge: &str| AuthorizeQuery {
+            client_id: client.into(),
+            redirect_uri: "https://example.org/cb".into(),
+            code_challenge: challenge.into(),
+            code_challenge_method: None,
+            response_type: None,
+            state: None,
+        };
+        assert_eq!(validate_authorize(&oauth, &query(&id, "chal")), Ok(()));
+        assert!(
+            validate_authorize(&oauth, &query(&id, "")).is_err(),
+            "no challenge"
+        );
+        assert!(
+            validate_authorize(&oauth, &query("unknown", "chal")).is_err(),
+            "unknown client"
+        );
+        let mut plain = query(&id, "chal");
+        plain.code_challenge_method = Some("plain".into());
+        assert!(validate_authorize(&oauth, &plain).is_err(), "only S256");
+        let mut token = query(&id, "chal");
+        token.response_type = Some("token".into());
+        assert!(
+            validate_authorize(&oauth, &token).is_err(),
+            "only the code flow"
+        );
+    }
 }
