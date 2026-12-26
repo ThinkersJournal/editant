@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.6 - 2026-12-26 (allocated by pm-assist; tests and dependency updates, not breaking)
+
+- Tests: the ledger writer and the preview token have inline tests (the ledger paths, the 400 permille default, an unparsable ledger is a `CONFLICT` naming the ledger, the first claim is one event and a repeat adds none, the token depends on every part and cannot confuse where one part ends); `VaultPath::is_root` has a test; `--read-only` without a value is refused; `edit_sections` refuses a wrong `expected_hash` with `HASH_MISMATCH` and takes the hash read from the section.
+- Tests: batch size and content budget limits in the response envelope, the `.md` prefix rule of `confined_note`, the event timestamp and the ten-mebibyte journal rotation, the token lifetimes, base URL, clock, redirect-scheme check, HTML escaping and authorize form of the OAuth module, and the documented defaults of a list and a search request.
+- Dependencies: `rmcp` 3.17.0 and `thiserror` 2.0.24.
+
 ## 0.4.5 - 2026-12-24 (allocated by pm-assist; docs and tests, not breaking)
 
 - Documentation: every public item of `editant` and `editant-server` has a doc comment, and both crates deny `missing_docs`; the tool specification and the root README show a `STALE` refusal as `{"ok": false, "errors": [{"code": "STALE", ...}]}`; the `editant` README says that insert content carries its heading, that `write_atomic` creates parent directories, and names `Vault::list_entries`. Tests: five more for `links.rs` and one for `replace.rs`, with the mutation record updated (`docs/MUTATION-RECORD.md`).

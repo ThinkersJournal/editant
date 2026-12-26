@@ -1796,6 +1796,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn expected_hash_refuses_a_changed_section_and_accepts_the_one_that_was_read() {
+        let text = "# A\nold\n";
+        let (_d, s) = server(&[("a.md", text)]);
+        let item = |hash: String| EditItem {
+            path: "a.md".into(),
+            heading_path: vec!["A".into()],
+            occurrence: None,
+            operation: OperationArg::Replace,
+            scope: ScopeArg::Body,
+            content: Some("new".into()),
+            new_heading: None,
+            destination: None,
+            expected_hash: Some(hash),
+        };
+        let stale = s
+            .edit_sections(Parameters(EditSectionsRequest {
+                edits: vec![item("00000000".into())],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(!stale.ok);
+        assert_eq!(stale.errors[0].code, "HASH_MISMATCH");
+        assert_eq!(s.vault().read_note("a.md").unwrap(), text);
+
+        let doc = editant::Document::parse(text);
+        let idx = doc.resolve_heading(&["A".to_string()], None).unwrap();
+        let hash = doc.content_hash(text, Some(idx), editant::section::Scope::Body);
+        let fresh = s
+            .edit_sections(Parameters(EditSectionsRequest {
+                edits: vec![item(hash)],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(ok_or_dump(&fresh));
+        assert_eq!(s.vault().read_note("a.md").unwrap(), "# A\nnew\n");
+    }
+
+    #[tokio::test]
     async fn edit_sections_move_relocates_a_section() {
         let (_d, s) = server(&[("a.md", "# A\nax\n# B\nbx\n")]);
         let resp = s

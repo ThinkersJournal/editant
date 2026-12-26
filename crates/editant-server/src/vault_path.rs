@@ -110,4 +110,12 @@ mod tests {
         let p = VaultPath(vec!["research".into(), "I/O terms.md".into()]);
         assert_eq!(p.rel().unwrap_err().code, editant::Code::Segment);
     }
+
+    #[test]
+    fn only_the_empty_path_is_the_vault_root() {
+        assert!(VaultPath(Vec::new()).is_root());
+        assert!(VaultPath::from_rel("").is_root());
+        assert!(!VaultPath(vec!["notes".into()]).is_root());
+        assert!(!VaultPath::from_rel("a/b.md").is_root());
+    }
 }
