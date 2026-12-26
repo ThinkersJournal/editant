@@ -931,4 +931,109 @@ mod tests {
         assert_eq!(req.limit, 20);
         assert_eq!(req.context_lines, 2);
     }
+
+    fn list_req(limit: usize) -> ListNotesRequest {
+        ListNotesRequest {
+            directory: VaultPath::default(),
+            recursive: true,
+            glob: None,
+            include_dirs: false,
+            limit,
+            cursor: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_list_that_exactly_fills_the_page_has_no_next_page() {
+        let (_d, s) = server(&[("a.md", "x"), ("b.md", "y")]);
+        let page = s.list_notes(Parameters(list_req(2))).await.unwrap().0;
+        assert_eq!(page.items.len(), 2);
+        assert!(
+            page.next_cursor.is_none(),
+            "nothing is left, so there is no cursor"
+        );
+        let page = s.list_notes(Parameters(list_req(1))).await.unwrap().0;
+        assert_eq!(page.next_cursor.as_deref(), Some("a.md"));
+    }
+
+    #[tokio::test]
+    async fn a_search_that_exactly_fills_the_page_has_no_next_page_and_one_more_has() {
+        let (_d, s) = server(&[("a.md", "needle"), ("b.md", "needle"), ("c.md", "needle")]);
+        let search = |limit: usize, cursor: Option<String>| SearchNotesRequest {
+            limit,
+            cursor,
+            ..search_req(Some("needle"))
+        };
+
+        let all = s.search_notes(Parameters(search(3, None))).await.unwrap().0;
+        assert_eq!(all.items.len(), 3);
+        assert!(
+            all.next_cursor.is_none(),
+            "three matches fill a page of three"
+        );
+
+        let page = s.search_notes(Parameters(search(2, None))).await.unwrap().0;
+        assert_eq!(page.items.len(), 2);
+        assert_eq!(
+            page.next_cursor.as_deref(),
+            Some("b.md"),
+            "the cursor is the last item shown"
+        );
+
+        let rest = s
+            .search_notes(Parameters(search(2, page.next_cursor)))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(rest.items.len(), 1);
+        assert!(rest.next_cursor.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_query_of_exactly_the_cap_is_searched_and_one_byte_more_is_refused() {
+        let (_d, s) = server(&[("a.md", "x")]);
+        let at_cap = "q".repeat(MAX_QUERY_BYTES);
+        assert!(
+            s.search_notes(Parameters(search_req(Some(&at_cap))))
+                .await
+                .is_ok(),
+            "a query of exactly {MAX_QUERY_BYTES} bytes is allowed"
+        );
+        let over = "q".repeat(MAX_QUERY_BYTES + 1);
+        assert!(
+            s.search_notes(Parameters(search_req(Some(&over))))
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn frontmatter_exists_true_wants_the_field_and_false_wants_it_absent() {
+        let (_d, s) = server(&[
+            ("tagged.md", "---\ntag: x\n---\nbody\n"),
+            ("plain.md", "---\ntitle: t\n---\nbody\n"),
+        ]);
+        let paths = |want: bool| {
+            let mut exists = Map::new();
+            exists.insert("tag".to_string(), Value::Bool(want));
+            let req = SearchNotesRequest {
+                query: None,
+                frontmatter_exists: Some(exists),
+                ..search_req(None)
+            };
+            let s = &s;
+            async move {
+                s.search_notes(Parameters(req))
+                    .await
+                    .unwrap()
+                    .0
+                    .items
+                    .iter()
+                    .map(|i| i.path.to_string())
+                    .collect::<Vec<_>>()
+            }
+        };
+        assert_eq!(paths(true).await, ["tagged.md"]);
+        assert_eq!(paths(false).await, ["plain.md"]);
+    }
 }
