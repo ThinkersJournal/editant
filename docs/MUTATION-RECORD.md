@@ -249,7 +249,7 @@ Each file was run as its own ticket from a detached worktree at 264074a (main, n
 | `transaction.rs` | 57 | 36 | 11 | 10 | 0 | 95 s + 14 s |
 | `text.rs` | 43 | 43 | 0 | 0 | 0 | 271 s + 34 s |
 
-No mutant timed out, so there is no timeout to confirm. The slowest mutant test took 55 s, a third of the limit.
+No mutant timed out, so there is no timeout to confirm.
 
 The 11 survivors in `transaction.rs`, all open (none is argued equivalent, no test is written yet):
 
