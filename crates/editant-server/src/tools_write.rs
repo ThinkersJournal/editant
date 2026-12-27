@@ -1919,6 +1919,60 @@ mod tests {
         assert_eq!(bad.errors[0].code, "NOT_FOUND");
     }
 
+    #[tokio::test]
+    async fn every_write_takes_a_note_at_the_size_limit_and_refuses_one_byte_more() {
+        // `head`, then filler and a newline: `n` bytes in all.
+        fn note_of(head: &str, n: usize) -> String {
+            format!("{head}{}\n", "z".repeat(n - head.len() - 1))
+        }
+        fn req<T: serde::de::DeserializeOwned>(v: serde_json::Value) -> Parameters<T> {
+            Parameters(serde_json::from_value(v).unwrap())
+        }
+        let code = |e: Option<&ApiError>| e.map(|e| e.code.to_string());
+
+        for (n, want) in [
+            (MAX_WRITE_BYTES, None),
+            (MAX_WRITE_BYTES + 1, Some("TOO_LARGE".to_string())),
+        ] {
+            // create_notes, from content and from a note to copy.
+            let (_d, s) = server(&[("base.md", &note_of("", n))]);
+            let notes = json!({"notes": [
+                {"path": ["new.md"], "content": note_of("", n)},
+                {"path": ["copy.md"], "base": ["base.md"]}
+            ]});
+            let r = s.create_notes(req(notes)).await.unwrap().0;
+            assert_eq!(code(r.created[0].error.as_ref()), want, "create {n}");
+            assert_eq!(code(r.created[1].error.as_ref()), want, "copy {n}");
+
+            // append_notes, bounded by the resulting note.
+            let (_d, s) = server(&[("n.md", &note_of("", n - 2))]);
+            let appends = json!({"appends": [{"path": ["n.md"], "content": "a\n"}]});
+            let r = s.append_notes(req(appends)).await.unwrap().0;
+            assert_eq!(code(r.appended[0].error.as_ref()), want, "append {n}");
+
+            // preview_sections and edit_sections.
+            let (_d, s) = server(&[("n.md", "# A\nx\n")]);
+            let edits = json!({"edits": [{"path": ["n.md"], "heading_path": ["A"],
+                "operation": "replace", "content": note_of("", n - 4)}]});
+            let r = s.preview_sections(req(edits.clone())).await.unwrap().0;
+            assert_eq!(code(r.errors.first()), want, "preview {n}");
+            let r = s.edit_sections(req(edits)).await.unwrap().0;
+            assert_eq!(code(r.errors.first()), want, "edit {n}");
+
+            // replace_text.
+            let (_d, s) = server(&[("n.md", &note_of("# A\nq", n - 1))]);
+            let replaces = json!({"replaces": [{"path": ["n.md"], "find": "q", "replace": "qq"}]});
+            let r = s.replace_text(req(replaces)).await.unwrap().0;
+            assert_eq!(code(r.errors.first()), want, "replace {n}");
+
+            // edit_properties, with a change that keeps the length.
+            let (_d, s) = server(&[("n.md", &note_of("---\na: 1\n---\n", n))]);
+            let edits = json!({"edits": [{"path": ["n.md"], "key": "a", "value": 2}]});
+            let r = s.edit_properties(req(edits)).await.unwrap().0;
+            assert_eq!(code(r.errors.first()), want, "properties {n}");
+        }
+    }
+
     #[test]
     fn a_long_hit_line_is_cut_on_a_char_boundary_and_marked() {
         // Two-byte characters, so the byte at MAX_HIT_BYTES is inside a character for an odd shift.
