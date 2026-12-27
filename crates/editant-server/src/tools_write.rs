@@ -1920,6 +1920,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn edit_sections_with_one_bad_item_changes_no_note() {
+        let (_d, s) = server(&[("p.md", "# A\nold\n"), ("q.md", "# B\nold\n")]);
+        let before_p = s.vault().read_note("p.md").unwrap();
+        let before_q = s.vault().read_note("q.md").unwrap();
+        let item = |path: &str, heading: &str| EditItem {
+            path: path.into(),
+            heading_path: vec![heading.into()],
+            occurrence: None,
+            operation: OperationArg::Replace,
+            scope: ScopeArg::Body,
+            content: Some("new".into()),
+            new_heading: None,
+            destination: None,
+            expected_hash: None,
+        };
+        // The first note's edit is good, the second note's heading does not exist.
+        let bad = s
+            .edit_sections(Parameters(EditSectionsRequest {
+                edits: vec![item("p.md", "A"), item("q.md", "Nope")],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(!bad.ok);
+        assert_eq!(s.vault().read_note("p.md").unwrap(), before_p);
+        assert_eq!(s.vault().read_note("q.md").unwrap(), before_q);
+    }
+
+    #[tokio::test]
     async fn edit_properties_with_one_bad_item_changes_no_note() {
         let (_d, s) = server(&[
             ("p.md", "---\na: 1\n---\nbody\n"),
