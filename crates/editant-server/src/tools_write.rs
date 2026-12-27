@@ -2011,6 +2011,56 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn append_notes_keeps_the_crlf_and_the_bom_of_the_note() {
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), CRLF_NOTE).unwrap();
+        let r = s
+            .append_notes(Parameters(AppendNotesRequest {
+                appends: vec![AppendInput {
+                    path: "n.md".into(),
+                    content: "# C\n\ntail\n".into(),
+                    create_if_missing: false,
+                }],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(r.appended[0].appended, "{:?}", r.appended[0].error);
+        let out = raw(&d);
+        assert!(
+            out.starts_with(CRLF_NOTE.as_bytes()),
+            "the note's own bytes changed"
+        );
+        let added = &out[CRLF_NOTE.len()..];
+        assert_eq!(
+            added, b"# C\r\n\r\ntail\r\n",
+            "the appended text must take the note's line endings"
+        );
+    }
+
+    #[tokio::test]
+    async fn apply_sections_keeps_crlf_and_bom_outside_the_edit() {
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), CRLF_NOTE).unwrap();
+        let e = || item("n.md", "A", "new\n");
+        let p = preview(&s, vec![e()]).await;
+        assert!(p.ok, "{:?}", p.errors);
+        let a = apply(&s, vec![e()], &p.token.unwrap()).await;
+        assert!(a.ok, "{:?}", a.errors);
+        let out = String::from_utf8(raw(&d)).unwrap();
+        assert!(out.starts_with('\u{feff}'), "BOM lost");
+        assert_eq!(
+            out.matches('\n').count(),
+            out.matches("\r\n").count(),
+            "a bare LF was written"
+        );
+        assert!(
+            out.contains("# B\r\n\r\nkeep\r\n"),
+            "the other section changed"
+        );
+    }
+
+    #[tokio::test]
     async fn edit_properties_keeps_crlf_and_bom_outside_the_edit() {
         let (d, s) = server(&[("n.md", "x")]);
         std::fs::write(d.path().join("n.md"), CRLF_NOTE).unwrap();
