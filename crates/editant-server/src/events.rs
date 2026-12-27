@@ -449,8 +449,6 @@ mod tests {
         );
     }
 
-    // Hooks run through `/bin/sh`.
-    #[cfg(unix)]
     #[tokio::test]
     async fn hook_receives_each_record_on_stdin() {
         let dir = tempfile::tempdir().unwrap();
@@ -481,5 +479,41 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         assert!(text.contains(want), "got: {text}");
+    }
+
+    #[derive(Clone, Default)]
+    struct Logged(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Logged {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failing_hook_is_logged_and_a_successful_one_is_not() {
+        let logged = Logged::default();
+        let writer = logged.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let text = || String::from_utf8(logged.0.lock().unwrap().clone()).unwrap();
+
+        // `exit N` means the same to `/bin/sh` and to `cmd`.
+        run_hook_once("exit 0", "{}").await;
+        assert_eq!(text(), "");
+        run_hook_once("exit 3", "{}").await;
+        assert!(
+            text().contains("commit hook exited with"),
+            "got: {}",
+            text()
+        );
     }
 }
