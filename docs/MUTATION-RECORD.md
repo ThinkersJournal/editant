@@ -260,3 +260,12 @@ The 11 survivors in `transaction.rs`, all open (none is argued equivalent, no te
 - `remove_path`, the `m.is_dir()` guard replaced by `false` (line 609).
 - `rollback` `ReverseMove` step: `&&` to `||` (636, 638) and the `!` deleted (636).
 
+### `transaction.rs` after the survivor tests (2026-12-27, Windows, `lane/txn-1227` at 22801ec, one job, limit 180 s)
+
+Rerun from a detached worktree at 22801ec, with its own target directory, `--file crates/editant/src/transaction.rs --jobs 1 --timeout 180`. This is the head of the branch, not main.
+
+| File | Listed | Caught | Missed | Unviable | Timeout | Baseline (build + test) |
+|---|---|---|---|---|---|---|
+| `transaction.rs` | 57 | 46 | 0 | 10 | 1 | 90 s + 8 s |
+
+Ten of the 11 earlier survivors are caught, each shown failing against its break by a named new test. The one timeout is `unique_trash_path` line 603, `!` deleted: the lookup then loops forever, so the test run does not end. That is a probable hang, unconfirmed, and was not rerun at a longer limit; the hand break also ended only at an outer timeout, so it is not shown failing by name.
