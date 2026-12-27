@@ -1919,6 +1919,29 @@ mod tests {
         assert_eq!(bad.errors[0].code, "NOT_FOUND");
     }
 
+    #[test]
+    fn a_long_hit_line_is_cut_on_a_char_boundary_and_marked() {
+        // Two-byte characters, so the byte at MAX_HIT_BYTES is inside a character for an odd shift.
+        for lead in ["", "a"] {
+            let line = format!("{lead}{}", "é".repeat(MAX_HIT_BYTES));
+            let mut cut = MAX_HIT_BYTES;
+            while !line.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            assert_eq!(
+                truncate_hit(&line),
+                format!("{}…", &line[..cut]),
+                "lead {lead:?}"
+            );
+        }
+        let short = "é".repeat(MAX_HIT_BYTES / 2);
+        assert_eq!(
+            truncate_hit(&short),
+            short,
+            "a line within the bound is returned whole"
+        );
+    }
+
     #[tokio::test]
     async fn edit_sections_with_one_bad_item_changes_no_note() {
         let (_d, s) = server(&[("p.md", "# A\nold\n"), ("q.md", "# B\nold\n")]);
