@@ -92,7 +92,14 @@ fn the_flags_the_readme_shows_exist() {
     let help = String::from_utf8_lossy(&help.stdout);
     let text = readme();
     let mut seen = 0;
-    for flag in ["--stdio", "--vault", "--read-only"] {
+    for flag in [
+        "--stdio",
+        "--vault",
+        "--read-only",
+        "--http",
+        "--http-addr",
+        "--http-token-file",
+    ] {
         if text.contains(flag) {
             seen += 1;
             assert!(
@@ -101,5 +108,5 @@ fn the_flags_the_readme_shows_exist() {
             );
         }
     }
-    assert!(seen >= 2, "the README parse found only {seen} of the flags");
+    assert!(seen >= 5, "the README parse found only {seen} of the flags");
 }
