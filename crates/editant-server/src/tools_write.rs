@@ -1973,6 +1973,43 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn the_hash_an_edit_returns_is_accepted_by_the_next_edit_of_that_section() {
+        async fn edit(s: &EditantServer, item: serde_json::Value) -> EditSectionsResponse {
+            let req = serde_json::from_value(json!({"edits": [item]})).unwrap();
+            s.edit_sections(Parameters(req)).await.unwrap().0
+        }
+        for (operation, scope) in [
+            ("replace", "body"),
+            ("append", "body"),
+            ("delete", "body"),
+            ("rename", "section"),
+        ] {
+            let (_d, s) = server(&[("n.md", "# A\nold\n\n# Z\nkeep\n")]);
+            let mut item = json!({"path": ["n.md"], "heading_path": ["A"],
+                "operation": operation, "scope": scope});
+            match operation {
+                "rename" => item["new_heading"] = json!("B"),
+                "delete" => {}
+                _ => item["content"] = json!("new\n"),
+            }
+            let first = edit(&s, item).await;
+            assert!(first.ok, "{operation}: {:?}", first.errors);
+
+            let heading = if operation == "rename" { "B" } else { "A" };
+            let renamed = (operation == "rename").then(|| vec!["B".to_string()]);
+            assert_eq!(first.applied[0].new_heading_path, renamed, "{operation}");
+            let hash = first.applied[0].content_hash.clone();
+            assert!(hash.is_some(), "{operation} returns a hash");
+
+            let next = json!({"path": ["n.md"], "heading_path": [heading],
+                "operation": "replace", "scope": scope, "content": "again\n",
+                "expected_hash": hash});
+            let second = edit(&s, next).await;
+            assert!(second.ok, "{operation}: {:?}", second.errors);
+        }
+    }
+
     #[test]
     fn a_long_hit_line_is_cut_on_a_char_boundary_and_marked() {
         // Two-byte characters, so the byte at MAX_HIT_BYTES is inside a character for an odd shift.
