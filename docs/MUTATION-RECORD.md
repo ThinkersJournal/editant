@@ -269,3 +269,5 @@ Rerun from a detached worktree at 22801ec, with its own target directory, `--fil
 | `transaction.rs` | 57 | 46 | 0 | 10 | 1 | 90 s + 8 s |
 
 Ten of the 11 earlier survivors are caught, each shown failing against its break by a named new test. The one timeout is `unique_trash_path` line 603, `!` deleted: the lookup then loops forever, so the test run does not end. That is a probable hang, unconfirmed, and was not rerun at a longer limit; the hand break also ended only at an outer timeout, so it is not shown failing by name.
+
+The unmutated `transaction::` tests were run three times at 22801ec under a 180 s limit (`cargo test -p editant --lib -- transaction::`): 30 passed each time, finished in 0.55 s, 1.18 s and 0.53 s, none hung. A 180 s limit is far above those times, so this mutant counts as detected by timeout (it loops forever); the line is "timeout, detected by hang", no test names it.
