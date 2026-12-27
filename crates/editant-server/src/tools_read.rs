@@ -382,7 +382,6 @@ fn read_one_section(vault: &Vault, t: &SectionTarget) -> SectionRead {
         }
         Err(e) => SectionRead {
             note_exists: Some(true),
-            found: false,
             error: Some(ApiError::from_core(&e)),
             ..base
         },
@@ -616,6 +615,22 @@ mod tests {
         assert!(s.found);
         assert_eq!(s.content.as_deref(), Some("lead\n"));
         assert_eq!(s.content_hash.unwrap().len(), 8);
+        // The answer names the scope that was read.
+        assert_eq!(s.scope, "body");
+        let whole = SectionTarget {
+            scope: ScopeArg::Section,
+            ..t
+        };
+        assert_eq!(read_one_section(&v, &whole).scope, "section");
+    }
+
+    #[test]
+    fn outline_of_a_missing_note_reports_exists_false_and_no_error() {
+        let (_d, v) = vault_with(&[]);
+        let r = read_one_outline(&v, &"nope.md".into());
+        assert_eq!(r.exists, Some(false));
+        assert!(r.outline.is_none());
+        assert!(r.error.is_none());
     }
 
     #[test]
