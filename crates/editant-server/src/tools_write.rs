@@ -2330,6 +2330,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn apply_takes_one_note_only_and_writes_nothing_for_two() {
+        let (d, s) = server(&[("a.md", "# A\nx\n"), ("b.md", "# A\ny\n")]);
+        let p = preview(&s, vec![item("a.md", "A", "1")]).await;
+        assert!(p.ok, "{:?}", p.errors);
+        let token = p.token.unwrap();
+        let a = apply(
+            &s,
+            vec![item("a.md", "A", "1"), item("b.md", "A", "2")],
+            &token,
+        )
+        .await;
+        assert!(!a.ok, "two notes are refused");
+        assert!(!a.errors.is_empty());
+        assert_eq!(s.vault().read_note("a.md").unwrap(), "# A\nx\n");
+        assert_eq!(s.vault().read_note("b.md").unwrap(), "# A\ny\n");
+        assert!(
+            !d.path().join(".analysant").exists(),
+            "a refused apply creates nothing"
+        );
+    }
+
+    #[tokio::test]
     async fn preview_takes_one_note_only() {
         // Both notes have a heading "A", so without the one-note rule this preview would succeed.
         let (_d, s) = server(&[("a.md", "# A\nx\n"), ("b.md", "# A\ny\n")]);
