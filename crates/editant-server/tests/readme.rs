@@ -110,3 +110,35 @@ fn the_flags_the_readme_shows_exist() {
     }
     assert!(seen >= 5, "the README parse found only {seen} of the flags");
 }
+
+/// The ```json blocks of the README, in order, each parsed. The placeholder for
+/// "the same edits" in the apply example is emptied first.
+fn readme_json_blocks() -> Vec<serde_json::Value> {
+    let text = readme().replace("\r\n", "\n");
+    let mut blocks = Vec::new();
+    let mut rest = text.as_str();
+    while let Some(i) = rest.find("```json\n") {
+        let body = &rest[i + "```json\n".len()..];
+        let end = body.find("```").expect("a json block is closed");
+        let source = body[..end].replace("...the same edits...", "");
+        blocks.push(
+            serde_json::from_str(&source)
+                .unwrap_or_else(|e| panic!("a README json block does not parse: {e}\n{source}")),
+        );
+        rest = &body[end + 3..];
+    }
+    blocks
+}
+
+#[test]
+fn the_json_examples_in_the_readme_parse_and_say_what_the_text_says() {
+    let blocks = readme_json_blocks();
+    assert_eq!(blocks.len(), 3, "the README has three json examples");
+    let entry = &blocks[0]["mcpServers"]["editant"];
+    assert_eq!(entry["command"], "editant-server");
+    assert_eq!(entry["args"][0], "--stdio");
+    assert_eq!(blocks[1]["name"], "preview_sections");
+    assert_eq!(blocks[1]["arguments"]["edits"][0]["operation"], "replace");
+    assert_eq!(blocks[2]["name"], "apply_sections");
+    assert!(blocks[2]["arguments"]["token"].is_string());
+}

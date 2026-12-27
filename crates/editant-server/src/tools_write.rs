@@ -1919,6 +1919,37 @@ mod tests {
         assert_eq!(bad.errors[0].code, "NOT_FOUND");
     }
 
+    #[tokio::test]
+    async fn edit_properties_with_one_bad_item_changes_no_note() {
+        let (_d, s) = server(&[
+            ("p.md", "---\na: 1\n---\nbody\n"),
+            ("q.md", "---\nc: 2\n---\nbody\n"),
+        ]);
+        let before_p = s.vault().read_note("p.md").unwrap();
+        let before_q = s.vault().read_note("q.md").unwrap();
+        let bad = s
+            .edit_properties(Parameters(EditPropertiesRequest {
+                edits: vec![
+                    PropertyEdit {
+                        path: "p.md".into(),
+                        key: "b".into(),
+                        value: Some(json!("two")),
+                    },
+                    PropertyEdit {
+                        path: "q.md".into(),
+                        key: "ghost".into(),
+                        value: None,
+                    },
+                ],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(!bad.ok);
+        assert_eq!(s.vault().read_note("p.md").unwrap(), before_p);
+        assert_eq!(s.vault().read_note("q.md").unwrap(), before_q);
+    }
+
     fn replace_item(path: &str, find: &str, replace: &str) -> ReplaceItem {
         ReplaceItem {
             path: path.into(),
