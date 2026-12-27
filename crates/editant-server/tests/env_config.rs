@@ -123,3 +123,39 @@ fn under_stdio_a_log_line_goes_to_standard_error_and_standard_output_stays_empty
     let err = stderr_of(&out);
     assert!(err.contains("does not exist in the vault"), "{err}");
 }
+
+#[test]
+fn the_http_address_from_the_environment_is_where_the_server_listens() {
+    use std::net::{SocketAddr, TcpListener, TcpStream};
+    use std::time::{Duration, Instant};
+    // A free loopback port: bind port 0, note it, release it.
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let dir = tempfile::tempdir().unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_editant-server"))
+        .args(["--http", "--vault"])
+        .arg(dir.path())
+        .env("MD_HTTP_ADDR", format!("127.0.0.1:{port}"))
+        .env_remove("MD_HTTP_TOKEN")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the program starts");
+    let addr: SocketAddr = format!("127.0.0.1:{port}").parse().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut listening = false;
+    while Instant::now() < deadline {
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok() {
+            listening = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    child.kill().ok();
+    child.wait().ok();
+    assert!(listening, "nothing listened on {addr}");
+}

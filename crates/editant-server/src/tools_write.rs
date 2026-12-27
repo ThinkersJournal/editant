@@ -2326,6 +2326,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_edit_in_a_vault_without_an_analysant_directory_creates_none_and_keeps_no_ledger() {
+        let (d, s) = server(&[("a.md", "# A\nold\n")]);
+        let p = preview(&s, vec![item("a.md", "A", "new")]).await;
+        assert!(p.ok, "{:?}", p.errors);
+        let token = p.token.unwrap();
+        assert!(apply(&s, vec![item("a.md", "A", "new")], &token).await.ok);
+        assert!(
+            !d.path().join(".analysant").exists(),
+            "an edit must not create .analysant/"
+        );
+    }
+
+    #[tokio::test]
     async fn apply_is_stale_with_a_reason_when_the_note_changed_and_writes_nothing() {
         let (_d, s) = server(&[("a.md", "# A\nold\n")]);
         let token = preview(&s, vec![item("a.md", "A", "new")])

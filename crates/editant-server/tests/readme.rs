@@ -142,3 +142,71 @@ fn the_json_examples_in_the_readme_parse_and_say_what_the_text_says() {
     assert_eq!(blocks[2]["name"], "apply_sections");
     assert!(blocks[2]["arguments"]["token"].is_string());
 }
+
+fn workspace_root() -> std::path::PathBuf {
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for dir in [here, &here.join("../..")] {
+        if dir.join("README.md").exists() && dir.join("deploy").exists() {
+            return dir.to_path_buf();
+        }
+    }
+    panic!("the workspace root with README.md and deploy/ was not found");
+}
+
+#[test]
+fn every_relative_link_in_the_readme_points_at_a_file_that_exists() {
+    let text = readme();
+    let root = workspace_root();
+    let mut checked = 0;
+    for part in text.split("](").skip(1) {
+        let target = part.split(')').next().unwrap();
+        if target.starts_with("http") {
+            continue;
+        }
+        let file = target.split('#').next().unwrap();
+        assert!(
+            root.join(file).exists(),
+            "the README links to {file}, which does not exist"
+        );
+        checked += 1;
+    }
+    assert!(
+        checked >= 4,
+        "the README parse found only {checked} relative links"
+    );
+}
+
+#[test]
+fn the_deploy_files_the_readme_names_exist_and_have_the_shape_it_says() {
+    let root = workspace_root();
+    let unit = std::fs::read_to_string(root.join("deploy/editant.service")).unwrap();
+    assert!(
+        unit.lines()
+            .any(|l| l.starts_with("ExecStart=") && l.contains("editant-server")),
+        "the unit has no ExecStart for editant-server"
+    );
+    let env = std::fs::read_to_string(root.join("deploy/editant.env.example")).unwrap();
+    let mut settings = 0;
+    for (n, line) in env.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, _) = line
+            .split_once('=')
+            .unwrap_or_else(|| panic!("env example line {} is not KEY=value: {line}", n + 1));
+        assert!(
+            !key.is_empty()
+                && key
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'),
+            "env example line {} has a bad key: {key}",
+            n + 1
+        );
+        settings += 1;
+    }
+    assert!(
+        settings >= 5,
+        "the env example has only {settings} settings"
+    );
+}
