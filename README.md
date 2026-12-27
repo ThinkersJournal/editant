@@ -24,7 +24,7 @@ editant-server --http --vault /path/to/vault --http-token-file /path/to/token
 ```
 
 `--vault` (or `MD_VAULT`) is required. `--read-only 1` (or `MD_READ_ONLY=1`; the flag needs a value, `--read-only` alone is an error) serves the vault with only the five read and search tools. Every
-option has an `MD_*` environment variable; `editant-server --help` lists them, and `deploy/` has a systemd unit and an
+option has an `MD_*` environment variable (`MD_TRANSPORT` stands for `--http` and `--stdio`, and `MD_HTTP_TOKEN` holds the token itself where `--http-token-file` names a file); `editant-server --help` lists them, and `deploy/` has a systemd unit and an
 example environment file.
 
 Example MCP client entry (stdio):
