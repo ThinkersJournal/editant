@@ -108,3 +108,18 @@ fn md_read_only_in_the_environment_is_read_and_refused_when_unknown() {
     assert!(!bad.status.success(), "{err}");
     assert!(err.contains("MD_READ_ONLY must be"), "{err}");
 }
+
+#[test]
+fn under_stdio_a_log_line_goes_to_standard_error_and_standard_output_stays_empty() {
+    // An intro note that is not in the vault makes the program log a warning at
+    // start. Standard output belongs to the protocol, so the warning must be on
+    // standard error and nothing may be on standard output.
+    let out = run_with("MD_INTRO_NOTE", "no-such-note.md");
+    assert!(
+        out.stdout.is_empty(),
+        "stdout: {}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let err = stderr_of(&out);
+    assert!(err.contains("does not exist in the vault"), "{err}");
+}
