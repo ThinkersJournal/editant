@@ -239,6 +239,23 @@ The 5 timeouts (`stdio.rs` 3, `cjk_fold.rs` 1, `http.rs` 1) are probable hangs, 
 
 Tests written for the survivors, committed after the run (the later commits: tests above; not rerun under `cargo-mutants`): `VaultPath::is_root` (`only_the_empty_path_is_the_vault_root`, shown failing with the body replaced by `false` and passing without it); `confined_note` in `tools_transfer.rs` (`only_a_prefix_ending_in_md_names_a_note`, committed, not yet built); `envelope.rs` boundary tests and `events.rs` tests for the record time and the rotation size (committed, not yet built). `envelope.rs` 59:16 (`len > 0` to `len >= 0`) is argued equivalent (reasoned, not proven): a zero-length item never pushes the running total past the budget.
 
+### Tests for server survivors, shown red by hand (2026-12-27, Windows)
+
+Each break was made by hand, the named test was run and failed, and the file was restored byte for byte. These runs are not `cargo mutants` runs: the server files have not been rerun under it since these tests.
+
+| Test (file) | Deliberate break | Result |
+|---|---|---|
+| `edit_sections_with_one_bad_item_changes_no_note` (`crates/editant-server/src/tools_write.rs`) | `edit_sections` commits the good writes before answering with errors | failed |
+| `a_long_hit_line_is_cut_on_a_char_boundary_and_marked` (same file) | `truncate_hit`: `end -= 1` to `end += 1` | failed. The other survivor at that line (`/=`) was not broken by hand |
+| `every_write_takes_a_note_at_the_size_limit_and_refuses_one_byte_more` (same file) | `> MAX_WRITE_BYTES` to `>=`, at each of the 7 sites in turn | failed each time. The `==` and guard-to-`false` survivors at these sites were not broken by hand |
+| `the_hash_an_edit_returns_is_accepted_by_the_next_edit_of_that_section` (same file) | `edit_outcome`: the `Rename` arm, then the `Replace`, `Append` and `Delete` arm, never matches | failed both times |
+| `hook_receives_each_record_on_stdin` (`crates/editant-server/src/events.rs`, now run on every platform) | the hook is never run | failed |
+| `a_failing_hook_is_logged_and_a_successful_one_is_not` (same file) | `run_hook_once`: the `status.success()` guard to `false`, then to `true` | failed both times |
+| `section_found_returns_content_and_hash` (`crates/editant-server/src/tools_read.rs`) | `ScopeArg::as_str`: `"body"` to `""`, then `"section"` to `"xyzzy"` | failed both times |
+| `outline_of_a_missing_note_reports_exists_false_and_no_error` (same file) | `read_one_outline`: the `NotFound` guard never matches | failed |
+
+The survivor "delete field `found`" in `read_one_section` has no test: the line repeated the value `..base` already gives, and it was removed.
+
 ## cargo-mutants on three core files (2026-12-27, Windows, main 264074a, one job, limit 180 s)
 
 Each file was run as its own ticket from a detached worktree at 264074a (main, not the head of any open pull request; the later change on main, #33, touches none of these files), with its own target directory: `cargo mutants -p editant --file <file> --jobs 1 --timeout 180`. The counts listed by `--list` per file (6, 57, 43) add to 106, and the three runs tested 106.
