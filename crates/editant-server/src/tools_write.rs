@@ -1919,6 +1919,37 @@ mod tests {
         assert_eq!(bad.errors[0].code, "NOT_FOUND");
     }
 
+    #[tokio::test]
+    async fn edit_properties_with_one_bad_item_changes_no_note() {
+        let (_d, s) = server(&[
+            ("p.md", "---\na: 1\n---\nbody\n"),
+            ("q.md", "---\nc: 2\n---\nbody\n"),
+        ]);
+        let before_p = s.vault().read_note("p.md").unwrap();
+        let before_q = s.vault().read_note("q.md").unwrap();
+        let bad = s
+            .edit_properties(Parameters(EditPropertiesRequest {
+                edits: vec![
+                    PropertyEdit {
+                        path: "p.md".into(),
+                        key: "b".into(),
+                        value: Some(json!("two")),
+                    },
+                    PropertyEdit {
+                        path: "q.md".into(),
+                        key: "ghost".into(),
+                        value: None,
+                    },
+                ],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(!bad.ok);
+        assert_eq!(s.vault().read_note("p.md").unwrap(), before_p);
+        assert_eq!(s.vault().read_note("q.md").unwrap(), before_q);
+    }
+
     fn replace_item(path: &str, find: &str, replace: &str) -> ReplaceItem {
         ReplaceItem {
             path: path.into(),
@@ -1976,6 +2007,56 @@ mod tests {
             CRLF_NOTE
                 .replace("the qiuck fox\r\n\r\n", "new\r\n\r\n")
                 .into_bytes()
+        );
+    }
+
+    #[tokio::test]
+    async fn append_notes_keeps_the_crlf_and_the_bom_of_the_note() {
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), CRLF_NOTE).unwrap();
+        let r = s
+            .append_notes(Parameters(AppendNotesRequest {
+                appends: vec![AppendInput {
+                    path: "n.md".into(),
+                    content: "# C\n\ntail\n".into(),
+                    create_if_missing: false,
+                }],
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(r.appended[0].appended, "{:?}", r.appended[0].error);
+        let out = raw(&d);
+        assert!(
+            out.starts_with(CRLF_NOTE.as_bytes()),
+            "the note's own bytes changed"
+        );
+        let added = &out[CRLF_NOTE.len()..];
+        assert_eq!(
+            added, b"# C\r\n\r\ntail\r\n",
+            "the appended text must take the note's line endings"
+        );
+    }
+
+    #[tokio::test]
+    async fn apply_sections_keeps_crlf_and_bom_outside_the_edit() {
+        let (d, s) = server(&[("n.md", "x")]);
+        std::fs::write(d.path().join("n.md"), CRLF_NOTE).unwrap();
+        let e = || item("n.md", "A", "new\n");
+        let p = preview(&s, vec![e()]).await;
+        assert!(p.ok, "{:?}", p.errors);
+        let a = apply(&s, vec![e()], &p.token.unwrap()).await;
+        assert!(a.ok, "{:?}", a.errors);
+        let out = String::from_utf8(raw(&d)).unwrap();
+        assert!(out.starts_with('\u{feff}'), "BOM lost");
+        assert_eq!(
+            out.matches('\n').count(),
+            out.matches("\r\n").count(),
+            "a bare LF was written"
+        );
+        assert!(
+            out.contains("# B\r\n\r\nkeep\r\n"),
+            "the other section changed"
         );
     }
 
@@ -2295,6 +2376,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_edit_in_a_vault_without_an_analysant_directory_creates_none_and_keeps_no_ledger() {
+        let (d, s) = server(&[("a.md", "# A\nold\n")]);
+        let p = preview(&s, vec![item("a.md", "A", "new")]).await;
+        assert!(p.ok, "{:?}", p.errors);
+        let token = p.token.unwrap();
+        assert!(apply(&s, vec![item("a.md", "A", "new")], &token).await.ok);
+        assert!(
+            !d.path().join(".analysant").exists(),
+            "an edit must not create .analysant/"
+        );
+    }
+
+    #[tokio::test]
     async fn apply_is_stale_with_a_reason_when_the_note_changed_and_writes_nothing() {
         let (_d, s) = server(&[("a.md", "# A\nold\n")]);
         let token = preview(&s, vec![item("a.md", "A", "new")])
@@ -2327,6 +2421,28 @@ mod tests {
         let fake = apply(&s, vec![item("a.md", "A", "new")], "pv1-00").await;
         assert_eq!(fake.errors[0].code, "STALE");
         assert_eq!(s.vault().read_note("a.md").unwrap(), "# A\nold\n");
+    }
+
+    #[tokio::test]
+    async fn apply_takes_one_note_only_and_writes_nothing_for_two() {
+        let (d, s) = server(&[("a.md", "# A\nx\n"), ("b.md", "# A\ny\n")]);
+        let p = preview(&s, vec![item("a.md", "A", "1")]).await;
+        assert!(p.ok, "{:?}", p.errors);
+        let token = p.token.unwrap();
+        let a = apply(
+            &s,
+            vec![item("a.md", "A", "1"), item("b.md", "A", "2")],
+            &token,
+        )
+        .await;
+        assert!(!a.ok, "two notes are refused");
+        assert!(!a.errors.is_empty());
+        assert_eq!(s.vault().read_note("a.md").unwrap(), "# A\nx\n");
+        assert_eq!(s.vault().read_note("b.md").unwrap(), "# A\ny\n");
+        assert!(
+            !d.path().join(".analysant").exists(),
+            "a refused apply creates nothing"
+        );
     }
 
     #[tokio::test]

@@ -612,6 +612,18 @@ mod tests {
     }
 
     #[test]
+    fn a_heading_path_may_leave_out_the_leading_title() {
+        // `["Plan"]` addresses `## Plan` under `# Title`, as the README says.
+        let src = "# Title\nintro\n## Plan\nold\n";
+        let e = Edit {
+            scope: Scope::Body,
+            content: Some("new".into()),
+            ..edit(&["Plan"], Operation::Replace)
+        };
+        assert_eq!(apply(src, vec![e]), "# Title\nintro\n## Plan\nnew\n");
+    }
+
+    #[test]
     fn replace_section_replaces_subtree() {
         let src = "# A\nold lead\n## B\nsub\n# C\n";
         let e = Edit {

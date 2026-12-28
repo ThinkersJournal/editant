@@ -239,3 +239,35 @@ The 5 timeouts (`stdio.rs` 3, `cjk_fold.rs` 1, `http.rs` 1) are probable hangs, 
 
 Tests written for the survivors, committed after the run (the later commits: tests above; not rerun under `cargo-mutants`): `VaultPath::is_root` (`only_the_empty_path_is_the_vault_root`, shown failing with the body replaced by `false` and passing without it); `confined_note` in `tools_transfer.rs` (`only_a_prefix_ending_in_md_names_a_note`, committed, not yet built); `envelope.rs` boundary tests and `events.rs` tests for the record time and the rotation size (committed, not yet built). `envelope.rs` 59:16 (`len > 0` to `len >= 0`) is argued equivalent (reasoned, not proven): a zero-length item never pushes the running total past the budget.
 
+## cargo-mutants on three core files (2026-12-27, Windows, main 264074a, one job, limit 180 s)
+
+Each file was run as its own ticket from a detached worktree at 264074a (main, not the head of any open pull request; the later change on main, #33, touches none of these files), with its own target directory: `cargo mutants -p editant --file <file> --jobs 1 --timeout 180`. The counts listed by `--list` per file (6, 57, 43) add to 106, and the three runs tested 106.
+
+| File | Listed | Caught | Missed | Unviable | Timeout | Baseline (build + test) |
+|---|---|---|---|---|---|---|
+| `error.rs` | 6 | 2 | 0 | 4 | 0 | 135 s + 21 s |
+| `transaction.rs` | 57 | 36 | 11 | 10 | 0 | 95 s + 14 s |
+| `text.rs` | 43 | 43 | 0 | 0 | 0 | 271 s + 34 s |
+
+No mutant timed out, so there is no timeout to confirm.
+
+The 11 survivors in `transaction.rs`, all open (none is argued equivalent, no test is written yet):
+
+- `new_batch_id` replaced by an empty string or a fixed string (line 120, two).
+- `commit_batch` line 199, `&&` to `||`.
+- `planned_trash_path` replaced by an empty string or a fixed string (line 593, two).
+- `unique_trash_path`, `!` deleted (lines 598 and 603).
+- `remove_path`, the `m.is_dir()` guard replaced by `false` (line 609).
+- `rollback` `ReverseMove` step: `&&` to `||` (636, 638) and the `!` deleted (636).
+
+### `transaction.rs` after the survivor tests (2026-12-27, Windows, `lane/txn-1227` at 22801ec, one job, limit 180 s)
+
+Rerun from a detached worktree at 22801ec, with its own target directory, `--file crates/editant/src/transaction.rs --jobs 1 --timeout 180`. This is the head of the branch, not main.
+
+| File | Listed | Caught | Missed | Unviable | Timeout | Baseline (build + test) |
+|---|---|---|---|---|---|---|
+| `transaction.rs` | 57 | 46 | 0 | 10 | 1 | 90 s + 8 s |
+
+Ten of the 11 earlier survivors are caught, each shown failing against its break by a named new test. The one timeout is `unique_trash_path` line 603, `!` deleted: the lookup then loops forever, so the test run does not end. That is a probable hang, unconfirmed, and was not rerun at a longer limit; the hand break also ended only at an outer timeout, so it is not shown failing by name.
+
+The unmutated package tests were run three times at 22801ec under a 180 s limit with the command the mutation run itself used for its baseline (`cargo test --package=editant@0.4.7`, the whole package: 356 library tests, the integration tests and 2 doc tests): all passed each time, failed 0, finished in 15 s, 7 s and 6 s of wall time, none hung. A 180 s limit is 12 to 25 times that, so this mutant counts as detected by timeout (it loops forever); the line is "timeout, detected by hang", no test names it.

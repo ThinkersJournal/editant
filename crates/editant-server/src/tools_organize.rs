@@ -916,6 +916,28 @@ mod tests {
         assert!(!s.vault().exists("a.md").unwrap());
     }
 
+    #[tokio::test]
+    async fn move_notes_with_one_bad_item_moves_nothing() {
+        let (_d, s) = server(&[("a.md", "x"), ("b.md", "y")]);
+        let bad = s
+            .move_notes(Parameters(MoveNotesRequest {
+                moves: vec![mv("a.md", "c.md"), mv("missing.md", "d.md")],
+                overwrite: false,
+                update_links: false,
+                dry_run: false,
+                prune_empty: false,
+            }))
+            .await
+            .unwrap()
+            .0;
+        assert!(!bad.ok);
+        assert!(
+            s.vault().exists("a.md").unwrap(),
+            "a.md must not have moved"
+        );
+        assert!(!s.vault().exists("c.md").unwrap(), "c.md must not exist");
+    }
+
     /// A move item spelled the way the vault is set up: a target ending in
     /// `/` is a directory to move `into`, anything else the full `dest`.
     fn mv(source: &str, target: &str) -> MoveItem {

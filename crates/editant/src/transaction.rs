@@ -1296,4 +1296,108 @@ mod tests {
             assert!(!journal_pending(dir.path()));
         }
     }
+
+    #[test]
+    fn every_batch_gets_its_own_id_of_a_fixed_shape() {
+        let first = new_batch_id();
+        let second = new_batch_id();
+        assert_ne!(first, second, "two batches never share an id");
+        for id in [&first, &second] {
+            let (time, count) = id.split_once('-').expect("an id is <time>-<count>");
+            assert_eq!(time.len(), 32, "{id}");
+            assert!(time.chars().all(|c| c.is_ascii_hexdigit()), "{id}");
+            assert!(
+                !count.is_empty() && count.chars().all(|c| c.is_ascii_hexdigit()),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_trash_path_is_free_and_counts_up_when_the_name_is_taken() {
+        let (dir, vault) = temp_vault();
+        assert_eq!(vault.planned_trash_path("a.md"), ".editant/trash/a.md");
+        let trash = dir.path().join(".editant/trash");
+        std::fs::create_dir_all(&trash).unwrap();
+        std::fs::write(trash.join("a.md"), b"1").unwrap();
+        assert_eq!(vault.planned_trash_path("a.md"), ".editant/trash/a.md.1");
+        std::fs::write(trash.join("a.md.1"), b"2").unwrap();
+        assert_eq!(vault.planned_trash_path("a.md"), ".editant/trash/a.md.2");
+        assert_eq!(vault.planned_trash_path("b.md"), ".editant/trash/b.md");
+    }
+
+    #[test]
+    fn remove_path_removes_a_file_a_directory_with_content_and_ignores_a_missing_path() {
+        let (dir, vault) = temp_vault();
+        std::fs::write(dir.path().join("f.md"), b"x").unwrap();
+        std::fs::create_dir_all(dir.path().join("d/sub")).unwrap();
+        std::fs::write(dir.path().join("d/sub/n.md"), b"y").unwrap();
+        vault.remove_path("f.md").unwrap();
+        vault.remove_path("d").unwrap();
+        vault.remove_path("never-there").unwrap();
+        assert!(!dir.path().join("f.md").exists());
+        assert!(!dir.path().join("d").exists());
+    }
+
+    fn journal_with(step: UndoStep) -> Journal {
+        Journal {
+            batch_id: "test".into(),
+            committed: false,
+            undo: vec![step],
+        }
+    }
+
+    #[test]
+    fn rolling_back_a_move_moves_the_file_back_only_when_it_is_where_the_move_put_it() {
+        let reverse = || {
+            journal_with(UndoStep::ReverseMove {
+                from: "sub/a.md".into(),
+                to: "b.md".into(),
+            })
+        };
+        // The move happened: the file is at `to`, and goes back (making `sub/`).
+        let (dir, vault) = temp_vault();
+        std::fs::write(dir.path().join("b.md"), b"x").unwrap();
+        assert!(vault.rollback(&reverse()));
+        assert_eq!(std::fs::read(dir.path().join("sub/a.md")).unwrap(), b"x");
+        assert!(!dir.path().join("b.md").exists());
+
+        // Both ends exist: someone else wrote `from`; nothing is overwritten.
+        let (dir, vault) = temp_vault();
+        std::fs::create_dir_all(dir.path().join("sub")).unwrap();
+        std::fs::write(dir.path().join("sub/a.md"), b"theirs").unwrap();
+        std::fs::write(dir.path().join("b.md"), b"mine").unwrap();
+        assert!(vault.rollback(&reverse()));
+        assert_eq!(
+            std::fs::read(dir.path().join("sub/a.md")).unwrap(),
+            b"theirs"
+        );
+        assert_eq!(std::fs::read(dir.path().join("b.md")).unwrap(), b"mine");
+
+        // Neither end exists: the move never happened, which is not a failure.
+        let (_dir, vault) = temp_vault();
+        assert!(vault.rollback(&reverse()));
+    }
+
+    #[test]
+    fn a_move_onto_a_note_stored_in_another_spelling_replaces_that_note() {
+        let (dir, vault) = temp_vault();
+        let nfd = "\u{1112}\u{1161}\u{11ab}.md";
+        let nfc = "\u{d55c}.md";
+        assert_ne!(nfd, nfc);
+        std::fs::write(dir.path().join(nfd), b"old").unwrap();
+        std::fs::write(dir.path().join("a.md"), b"new").unwrap();
+        vault
+            .commit_batch(&[Op::Move {
+                from: "a.md".into(),
+                to: nfc.into(),
+            }])
+            .unwrap();
+        assert_eq!(
+            md_names(dir.path()),
+            [nfd],
+            "one note, under the stored spelling"
+        );
+        assert_eq!(std::fs::read(dir.path().join(nfd)).unwrap(), b"new");
+    }
 }
