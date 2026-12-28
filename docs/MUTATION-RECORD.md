@@ -253,8 +253,14 @@ Each break was made by hand, the named test was run and failed, and the file was
 | `a_failing_hook_is_logged_and_a_successful_one_is_not` (same file) | `run_hook_once`: the `status.success()` guard to `false`, then to `true` | failed both times |
 | `section_found_returns_content_and_hash` (`crates/editant-server/src/tools_read.rs`) | `ScopeArg::as_str`: `"body"` to `""`, then `"section"` to `"xyzzy"` | failed both times |
 | `outline_of_a_missing_note_reports_exists_false_and_no_error` (same file) | `read_one_outline`: the `NotFound` guard never matches | failed |
+| `a_put_never_replaces_a_note_it_cannot_read` (`crates/editant-server/tests/api.rs`) | `put_note`: any read error counts as "no such note" | failed (the `PUT` answered 201) |
+| `a_tag_missing_its_opening_quote_is_malformed_not_stale` (same file) | `if_match_check`: `starts_with && ends_with` to `\|\|` | failed |
+| `each_core_error_maps_to_its_http_status` (`crates/editant-server/src/api.rs`) | `core_status`: the `Conflict` arm, then the `ReadOnly` arm, never matches | failed both times |
+| `has_cjk_is_false_for_text_without_cjk` (`crates/editant-server/src/cjk_fold.rs`) | `has_cjk` always `true` | failed |
 
 The survivor "delete field `found`" in `read_one_section` has no test: the line repeated the value `..base` already gives, and it was removed.
+
+`cjk_fold.rs` 88 (`i < s.len()` to `<=` in `fold`) is argued equivalent (reasoned, not proven): at `i == s.len()` there is no next character, so the loop breaks at once.
 
 ## cargo-mutants on three core files (2026-12-27, Windows, main 264074a, one job, limit 180 s)
 

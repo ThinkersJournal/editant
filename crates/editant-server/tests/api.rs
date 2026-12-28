@@ -874,3 +874,28 @@ async fn the_index_answers_304_to_the_tag_it_served() {
         "the fresh answer carries the fresh tag"
     );
 }
+
+#[tokio::test]
+async fn a_put_never_replaces_a_note_it_cannot_read() {
+    // Placed straight on disk, as a git sync from another client could.
+    let (addr, root) = spawn_with_root(None).await;
+    std::fs::write(root.join("legacy.md"), [0xffu8, 0xfe]).unwrap();
+
+    for if_match in [None, Some("*")] {
+        let response = put(addr, "legacy.md", "# fine\n", if_match).await;
+        assert_eq!(response.status(), 400, "If-Match {if_match:?}");
+        assert_eq!(
+            std::fs::read(root.join("legacy.md")).unwrap(),
+            [0xffu8, 0xfe],
+            "If-Match {if_match:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_tag_missing_its_opening_quote_is_malformed_not_stale() {
+    let addr = spawn(None).await;
+    let response = put(addr, "hello.md", "# new\n", Some("abc\"")).await;
+    assert_eq!(response.status(), 400);
+    assert_eq!(read_back(addr, "hello.md").await, NOTE);
+}

@@ -480,3 +480,21 @@ fn core_status(error: &editant::Error) -> (StatusCode, String) {
     };
     (status, format!("{}\n", error.message))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_core_error_maps_to_its_http_status() {
+        for (code, status) in [
+            (Code::NotFound, StatusCode::NOT_FOUND),
+            (Code::Conflict, StatusCode::CONFLICT),
+            (Code::ReadOnly, StatusCode::METHOD_NOT_ALLOWED),
+            (Code::Encoding, StatusCode::BAD_REQUEST),
+        ] {
+            let error = editant::Error::new(code, "why");
+            assert_eq!(core_status(&error), (status, "why\n".to_string()));
+        }
+    }
+}

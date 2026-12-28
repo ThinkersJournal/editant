@@ -144,6 +144,12 @@ mod tests {
     }
 
     #[test]
+    fn has_cjk_is_false_for_text_without_cjk() {
+        assert!(!has_cjk("plain *text*, é"));
+        assert!(has_cjk("a漢b"));
+    }
+
+    #[test]
     fn folds_space_and_soft_wrap_between_cjk() {
         assert_eq!(folded("전역 지침").as_deref(), Some("전역지침"));
         assert_eq!(folded("전역\n지침").as_deref(), Some("전역지침"));
