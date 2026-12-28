@@ -580,4 +580,210 @@ mod tests {
         assert_eq!(manager.session_config.keep_alive, Some(SESSION_KEEP_ALIVE));
         assert!(SESSION_KEEP_ALIVE > SessionConfig::DEFAULT_KEEP_ALIVE);
     }
+
+    use std::net::SocketAddr;
+
+    use super::{ACCESS_SNIFF_MAX, AccessLoggedBody, AccessMeta, router, serve};
+    use crate::EditantServer;
+    use crate::config::HttpConfig;
+
+    #[derive(Clone, Default)]
+    struct Logged(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Logged {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Logged {
+        /// Capture what this thread logs until the guard drops.
+        fn install() -> (Self, tracing::subscriber::DefaultGuard) {
+            let logged = Self::default();
+            let writer = logged.clone();
+            let subscriber = tracing_subscriber::fmt()
+                .with_writer(move || writer.clone())
+                .with_ansi(false)
+                .finish();
+            (logged, tracing::subscriber::set_default(subscriber))
+        }
+
+        fn take(&self) -> String {
+            String::from_utf8(std::mem::take(&mut *self.0.lock().unwrap())).unwrap()
+        }
+    }
+
+    fn fixture(
+        token: Option<&str>,
+        allowed_hosts: Option<Vec<&str>>,
+        allowed_origins: Option<Vec<&str>>,
+    ) -> (tempfile::TempDir, EditantServer, HttpConfig) {
+        let dir = tempfile::tempdir().unwrap();
+        let server = EditantServer::new(editant::Vault::open(dir.path()).unwrap());
+        let owned = |l: Vec<&str>| l.into_iter().map(str::to_string).collect();
+        let cfg = HttpConfig {
+            addr: "127.0.0.1:0".parse().unwrap(),
+            token: token.map(str::to_string),
+            allowed_hosts: allowed_hosts.map(owned),
+            allowed_origins: allowed_origins.map(owned),
+            state_dir: dir.path().join("state"),
+        };
+        (dir, server, cfg)
+    }
+
+    async fn start(
+        token: Option<&str>,
+        hosts: Option<Vec<&str>>,
+        origins: Option<Vec<&str>>,
+    ) -> (tempfile::TempDir, SocketAddr) {
+        let (dir, server, cfg) = fixture(token, hosts, origins);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = router(server, &cfg);
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.ok();
+        });
+        (dir, addr)
+    }
+
+    async fn post_mcp(addr: SocketAddr, header: (&str, &str), body: String) -> u16 {
+        reqwest::Client::new()
+            .post(format!("http://{addr}/mcp"))
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header(header.0, header.1)
+            .body(body)
+            .send()
+            .await
+            .unwrap()
+            .status()
+            .as_u16()
+    }
+
+    /// A JSON-RPC body of exactly `len` bytes.
+    fn rpc_of(len: usize) -> String {
+        let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"pad":""}}"#;
+        body.replace(
+            r#""pad":"""#,
+            &format!(r#""pad":"{}""#, "x".repeat(len - body.len())),
+        )
+    }
+
+    #[tokio::test]
+    async fn the_mcp_surface_applies_the_configured_hosts_and_origins() {
+        let (_d, addr) = start(None, Some(vec!["notes.example"]), None).await;
+        let body = || rpc_of(100);
+        assert_eq!(post_mcp(addr, ("host", "evil.example"), body()).await, 403);
+        assert_ne!(post_mcp(addr, ("host", "notes.example"), body()).await, 403);
+
+        let (_d, addr) = start(None, Some(vec![]), Some(vec!["https://ok.example"])).await;
+        assert_ne!(post_mcp(addr, ("host", "evil.example"), body()).await, 403);
+        assert_eq!(
+            post_mcp(addr, ("origin", "https://evil.example"), body()).await,
+            403
+        );
+        assert_ne!(
+            post_mcp(addr, ("origin", "https://ok.example"), body()).await,
+            403
+        );
+
+        let (_d, addr) = start(None, None, Some(vec![])).await;
+        assert_ne!(
+            post_mcp(addr, ("origin", "https://evil.example"), body()).await,
+            403
+        );
+    }
+
+    #[tokio::test]
+    async fn the_oauth_routes_accept_only_an_allowed_host() {
+        let (_d, addr) = start(Some("s3cret"), Some(vec!["Notes.Example"]), None).await;
+        let get = |host: &'static str| async move {
+            reqwest::Client::new()
+                .get(format!(
+                    "http://{addr}/.well-known/oauth-authorization-server"
+                ))
+                .header("host", host)
+                .send()
+                .await
+                .unwrap()
+                .status()
+                .as_u16()
+        };
+        assert_eq!(get("notes.example").await, 200);
+        assert_eq!(get("evil.example").await, 400);
+    }
+
+    #[tokio::test]
+    async fn the_access_log_names_the_call_of_a_body_within_the_sniff_bound() {
+        let (logged, _guard) = Logged::install();
+        let (_d, addr) = start(None, None, None).await;
+        assert_eq!(ACCESS_SNIFF_MAX, 256 * 1024);
+        for (len, sniffed) in [
+            (2000, true),
+            (ACCESS_SNIFF_MAX, true),
+            (ACCESS_SNIFF_MAX + 1, false),
+        ] {
+            post_mcp(addr, ("x-test", "1"), rpc_of(len)).await;
+            // The line is written when the response body ends, which can be
+            // just after the client has its status.
+            let mut text = logged.take();
+            for _ in 0..500 {
+                if text.contains("editant_server::access") {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                text.push_str(&logged.take());
+            }
+            assert!(text.contains("editant_server::access"), "{len}: {text}");
+            assert_eq!(text.contains("tools/list"), sniffed, "{len}: {text}");
+        }
+    }
+
+    #[test]
+    fn a_logged_body_reports_its_inner_body_and_an_abandoned_one_logs_aborted() {
+        let (logged, _guard) = Logged::install();
+        let wrap = |inner| AccessLoggedBody {
+            inner,
+            meta: Some(AccessMeta {
+                method: axum::http::Method::POST,
+                path: "/mcp".into(),
+                rpc: None,
+                tool: None,
+                notes: None,
+                status: 200,
+                started: std::time::Instant::now(),
+            }),
+        };
+        let full = wrap(axum::body::Body::from("abc"));
+        assert!(!http_body::Body::is_end_stream(&full));
+        assert_eq!(http_body::Body::size_hint(&full).exact(), Some(3));
+        drop(full);
+        assert!(logged.take().contains("aborted"));
+        let empty = wrap(axum::body::Body::empty());
+        assert!(http_body::Body::is_end_stream(&empty));
+    }
+
+    #[tokio::test]
+    async fn serve_runs_until_stopped_and_fails_on_a_taken_address() {
+        let (logged, _guard) = Logged::install();
+        let (_d, server, mut cfg) = fixture(None, None, None);
+        let running = tokio::time::timeout(
+            std::time::Duration::from_millis(500),
+            serve(server.clone(), &cfg),
+        )
+        .await;
+        assert!(running.is_err(), "serve returned: {running:?}");
+        let text = logged.take();
+        assert!(text.contains("serving Streamable HTTP"), "{text}");
+        assert!(!text.contains("non-loopback"), "{text}");
+
+        let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        cfg.addr = taken.local_addr().unwrap();
+        assert!(serve(server, &cfg).await.is_err());
+    }
 }
