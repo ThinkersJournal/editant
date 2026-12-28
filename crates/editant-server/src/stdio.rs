@@ -149,4 +149,16 @@ mod tests {
         assert!(forwarded == input);
         assert_eq!(replies, "");
     }
+
+    #[tokio::test]
+    async fn a_line_of_exactly_the_limit_is_still_checked() {
+        let mut input = vec![b'x'; DEFAULT_MAX_LINE_LENGTH - 1];
+        input.push(b'\n');
+        let (forwarded, replies) = relay(input).await;
+        assert!(forwarded.is_empty());
+        assert_eq!(
+            replies,
+            format!("{}\n", std::str::from_utf8(PARSE_ERROR).unwrap())
+        );
+    }
 }

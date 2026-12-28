@@ -262,12 +262,21 @@ Each break was made by hand, the named test was run and failed, and the file was
 | `serve_runs_until_stopped_and_fails_on_a_taken_address` (same file) | `serve` returns at once; `!` deleted before `is_loopback`; `shutdown_signal` returns at once | failed each time |
 | `the_access_log_names_the_call_of_a_body_within_the_sniff_bound` (same file) | `ACCESS_SNIFF_MAX` `*` to `+` and to `/`; the size guard to `true`, to `false`, `<=` to `>` | failed each time |
 | `a_logged_body_reports_its_inner_body_and_an_abandoned_one_logs_aborted` (same file) | `AccessMeta::emit` does nothing; `is_end_stream` returns `false`; `size_hint` returns the default; the `aborted` line is dropped | failed each time |
+| `ahead_count_counts_commits_not_yet_pushed` (`crates/editant-server/src/tools_sync.rs`) | `ahead_count` answers at least 1 | failed |
+| `a_sync_is_logged_only_when_something_moved` (same file) | `run_sync`: `pulled > 0 \|\| pushed > 0` with `&&`, and with each `>` as `==`, `<` and `>=` | failed each time |
+| `a_rejected_push_is_retried_once_and_reports_the_second_failure` (same file) | the `attempt == 0` guard to `true`, to `false`, and `==` to `!=` | failed each time |
+| `auto_push_reports_the_conflict_its_fallback_sync_hits`, `auto_push_falls_back_to_a_full_sync_without_reporting_a_conflict` (same file) | `auto_push_task`: the `conflict` guard to `false`, then to `true` | failed both times |
+| `auto_push_waits_out_its_backoff_and_doubles_it` (same file) | `auto_push_task`: `now() + backoff` to `-`; `backoff * 2` to `/` | failed both times |
+| `a_background_sync_is_logged_for_a_conflict_and_for_a_failure_only` (`crates/editant-server/src/sync.rs`) | `log_background_sync` does nothing; its guard to `true`; `==` to `!=` | failed each time |
+| `a_line_of_exactly_the_limit_is_still_checked` (`crates/editant-server/src/stdio.rs`) | `relay_input`: `>` to `>=` and to `==` | failed both times |
 
 The survivor "delete field `found`" in `read_one_section` has no test: the line repeated the value `..base` already gives, and it was removed.
 
 `cjk_fold.rs` 88 (`i < s.len()` to `<=` in `fold`) is argued equivalent (reasoned, not proven): at `i == s.len()` there is no next character, so the loop breaks at once.
 
 `http.rs` 63 and 72 (the `is_empty` guard never matches in `router`) are equivalent: both breaks were made by hand and every `http::` test passed. rmcp 3.17.0 (`transport/streamable_http_server/tower.rs`) allows every host when its list is empty, and skips the origin check for an empty list unless `validate_empty_origin_allowlist` is set, which this server does not set.
+
+`stdio.rs` 17 (`64 * 1024` to `64 + 1024`, the size of the in-process pipe) is argued equivalent (reasoned, not proven): a smaller pipe only makes the writer wait more often.
 
 ## cargo-mutants on three core files (2026-12-27, Windows, main 264074a, one job, limit 180 s)
 

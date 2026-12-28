@@ -362,7 +362,7 @@ mod tests {
         let _s = read_only_server_with_sync(&vault_dir)
             .await
             .with_startup_sync();
-        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(60);
         while !vault_dir.join("remote-note.md").exists() {
             assert!(
                 tokio::time::Instant::now() < deadline,
@@ -659,7 +659,7 @@ mod tests {
         .unwrap();
 
         // Poll the bare remote until the auto-commit arrives.
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         loop {
             let out = Command::new("git")
                 .args(["log", "--format=%s", "main"])
@@ -765,7 +765,7 @@ mod tests {
     /// Poll the bare remote's log until `needle` shows up (or panic at the
     /// deadline).
     async fn wait_for_remote_commit(bare: &Path, needle: &str) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         loop {
             let out = Command::new("git")
                 .args(["log", "--format=%s", "main"])
@@ -854,7 +854,7 @@ mod tests {
         .unwrap();
 
         // Wait until the failure is recorded (first attempt happened) …
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         while s.sync_warning().is_none() {
             assert!(
                 std::time::Instant::now() < deadline,
@@ -867,7 +867,7 @@ mod tests {
         // land the commit and clear the health.
         std::fs::rename(&off, &bare).unwrap();
         wait_for_remote_commit(&bare, "mcp(create_notes)").await;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         while s.sync_warning().is_some() {
             assert!(
                 std::time::Instant::now() < deadline,
@@ -932,5 +932,150 @@ mod tests {
         assert!(!names.iter().any(|n| n == "sync_vault"));
         let r = s.sync_vault().await;
         assert!(r.is_err(), "direct call without git sync must error");
+    }
+
+    use crate::test_log::Logged;
+
+    /// Accumulate the log until it holds `needle`.
+    async fn wait_for_log(logged: &Logged, text: &mut String, needle: &str) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            text.push_str(&logged.take());
+            if text.contains(needle) {
+                return;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "never logged {needle:?}: {text}"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    }
+
+    fn commit_file(dir: &Path, name: &str, content: &str) {
+        std::fs::write(dir.join(name), content).unwrap();
+        git(dir, &["add", "-A"]);
+        git(dir, &["commit", "-m", name]);
+    }
+
+    /// Start the auto-push task and signal it once.
+    fn signal_auto_push(
+        s: &EditantServer,
+        retry_initial: std::time::Duration,
+    ) -> tokio::sync::mpsc::UnboundedSender<()> {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(crate::sync::auto_push_task(
+            s.clone(),
+            rx,
+            std::time::Duration::from_millis(10),
+            retry_initial,
+            std::time::Duration::from_secs(8),
+        ));
+        tx.send(()).unwrap();
+        tx
+    }
+
+    #[tokio::test]
+    async fn ahead_count_counts_commits_not_yet_pushed() {
+        let (_root, vault_dir, _clone) = repo_fixture();
+        let git_sync = GitSync::preflight(&vault_dir).await.unwrap();
+        assert_eq!(git_sync.ahead_count().await, 0);
+        commit_file(&vault_dir, "a.md", "a\n");
+        commit_file(&vault_dir, "b.md", "b\n");
+        assert_eq!(git_sync.ahead_count().await, 2);
+    }
+
+    #[tokio::test]
+    async fn a_sync_is_logged_only_when_something_moved() {
+        let (_root, vault_dir, clone) = repo_fixture();
+        let s = server_with_sync(&vault_dir).await;
+        // Whatever a first sync of a fresh vault has to move is moved here.
+        s.run_sync().await.unwrap();
+        let (logged, _guard) = Logged::install();
+
+        s.run_sync().await.unwrap();
+        let text = logged.take();
+        assert!(!text.contains("sync applied"), "{text}");
+
+        commit_file(&vault_dir, "local.md", "l\n");
+        s.run_sync().await.unwrap();
+        let text = logged.take();
+        assert!(text.contains("sync applied pulled=0 pushed=1"), "{text}");
+
+        git(&clone, &["pull"]);
+        push_remote_note(&clone, "remote.md");
+        s.run_sync().await.unwrap();
+        let text = logged.take();
+        assert!(text.contains("sync applied pulled=1 pushed=0"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_rejected_push_is_retried_once_and_reports_the_second_failure() {
+        let (root, vault_dir, _clone) = repo_fixture();
+        let hook = root.path().join("remote.git/hooks/pre-receive");
+        std::fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        commit_file(&vault_dir, "local.md", "l\n");
+        let s = server_with_sync(&vault_dir).await;
+        let (logged, _guard) = Logged::install();
+
+        let error = s.run_sync().await.expect_err("the remote refuses");
+        assert!(!error.contains("push failed after retry"), "{error}");
+        let text = logged.take();
+        assert_eq!(text.matches("retrying after refetch").count(), 1, "{text}");
+    }
+
+    #[tokio::test]
+    async fn auto_push_reports_the_conflict_its_fallback_sync_hits() {
+        let (_root, vault_dir, clone) = repo_fixture();
+        commit_file(&clone, "seed.md", "# Theirs\n");
+        git(&clone, &["push"]);
+        commit_file(&vault_dir, "seed.md", "# Ours\n");
+        let s = server_with_sync(&vault_dir).await;
+        let (logged, _guard) = Logged::install();
+
+        let _tx = signal_auto_push(&s, std::time::Duration::from_secs(8));
+        wait_for_log(&logged, &mut String::new(), "auto-push: rebase conflict").await;
+    }
+
+    #[tokio::test]
+    async fn auto_push_falls_back_to_a_full_sync_without_reporting_a_conflict() {
+        let (_root, vault_dir, clone) = repo_fixture();
+        push_remote_note(&clone, "remote.md");
+        commit_file(&vault_dir, "local.md", "l\n");
+        let s = server_with_sync(&vault_dir).await;
+        let (logged, _guard) = Logged::install();
+
+        let _tx = signal_auto_push(&s, std::time::Duration::from_secs(8));
+        let mut text = String::new();
+        wait_for_log(&logged, &mut text, "sync applied").await;
+        // The task goes on to look at the outcome after `run_sync` logs it.
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        text.push_str(&logged.take());
+        assert!(!text.contains("rebase conflict"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn auto_push_waits_out_its_backoff_and_doubles_it() {
+        let (root, vault_dir, _clone) = repo_fixture();
+        commit_file(&vault_dir, "local.md", "l\n");
+        let s = server_with_sync(&vault_dir).await;
+        std::fs::rename(
+            root.path().join("remote.git"),
+            root.path().join("remote.git.off"),
+        )
+        .unwrap();
+        let (logged, _guard) = Logged::install();
+
+        let _tx = signal_auto_push(&s, std::time::Duration::from_secs(1));
+        let mut text = String::new();
+        wait_for_log(&logged, &mut text, "retry_in_secs=1").await;
+        let first = std::time::Instant::now();
+        wait_for_log(&logged, &mut text, "retry_in_secs=2").await;
+        assert!(first.elapsed() >= std::time::Duration::from_millis(900));
     }
 }

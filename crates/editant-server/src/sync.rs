@@ -727,4 +727,23 @@ mod tests {
             .expect("an all-vanished batch must not error");
         assert!(!created, "nothing stage-able means no commit");
     }
+
+    #[tokio::test]
+    async fn a_background_sync_is_logged_for_a_conflict_and_for_a_failure_only() {
+        let (logged, _guard) = crate::test_log::Logged::install();
+        let outcome = |status: &str| {
+            Ok(crate::tools_sync::SyncVaultResponse {
+                status: status.into(),
+                pulled: 0,
+                pushed: 0,
+                conflicts: vec![],
+            })
+        };
+        log_background_sync("test sync", outcome("clean"));
+        assert_eq!(logged.take(), "");
+        log_background_sync("test sync", outcome("conflict"));
+        assert!(logged.take().contains("rebase conflict left local"));
+        log_background_sync("test sync", Err("no remote".into()));
+        assert!(logged.take().contains("background sync failed"));
+    }
 }

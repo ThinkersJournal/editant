@@ -481,39 +481,15 @@ mod tests {
         assert!(text.contains(want), "got: {text}");
     }
 
-    #[derive(Clone, Default)]
-    struct Logged(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-
-    impl std::io::Write for Logged {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(buf);
-            Ok(buf.len())
-        }
-
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
     #[tokio::test]
     async fn a_failing_hook_is_logged_and_a_successful_one_is_not() {
-        let logged = Logged::default();
-        let writer = logged.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_writer(move || writer.clone())
-            .with_ansi(false)
-            .finish();
-        let _guard = tracing::subscriber::set_default(subscriber);
-        let text = || String::from_utf8(logged.0.lock().unwrap().clone()).unwrap();
+        let (logged, _guard) = crate::test_log::Logged::install();
 
         // `exit N` means the same to `/bin/sh` and to `cmd`.
         run_hook_once("exit 0", "{}").await;
-        assert_eq!(text(), "");
+        assert_eq!(logged.take(), "");
         run_hook_once("exit 3", "{}").await;
-        assert!(
-            text().contains("commit hook exited with"),
-            "got: {}",
-            text()
-        );
+        let text = logged.take();
+        assert!(text.contains("commit hook exited with"), "got: {text}");
     }
 }
