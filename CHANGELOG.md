@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.8 - 2026-12-28 (allocated by pm-assist; tests and docs, not breaking)
+
+- Tests for the core batch, trash-path, move rollback and heading-path behaviour, and for the server's all-or-nothing tools, line endings, logging and README links; README says which environment variable stands for the transport flags and the token file. No behaviour change.
+
 ## 0.4.7 - 2026-12-27 (allocated by pm-assist; tests only)
 
 - Tests: the environment flags, seconds values, journal and hook, git layers and introduction note of the server configuration; the log format and transport variables read from the environment (checked on a child process); redeeming an authorization code, the code, ticket and token lifetimes, the client table and the authorize check of the OAuth module; list and search paging at the exact page size, the query cap and `frontmatter_exists`.
